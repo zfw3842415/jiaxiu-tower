@@ -1,0 +1,39 @@
+name: Carve and bake architectural details
+on:
+  push:
+    branches: [art/carvings]
+    paths: ['tools/carvings.py', 'tools/carve_pack.py', '.github/workflows/carvings.yml']
+permissions:
+  contents: write
+jobs:
+  carvings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install headless modeller and map encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender python3-numpy python3-pil python3-scipy
+      - name: Build high reliefs and bake onto the UV receiver
+        run: |
+          mkdir -p bake
+          blender --background --factory-startup --threads 3 --python-exit-code 1 --python tools/carvings.py
+          /usr/bin/python3 tools/carve_pack.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jiaxiu-carvings
+          path: bake/
+          retention-days: 7
+      - name: Return generated library to the art branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- materials/carvings.webp materials/carvings-lite.webp materials/Carvings.blend materials/carvings.json
+          git diff --cached --quiet || git commit -m "Bake and decimate Jiaxiu ornaments in Blender Cycles"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/art/carvings
