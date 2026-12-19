@@ -3,6 +3,7 @@ import {sweep} from './atelier.js'
 import {relief,carving} from './ornaments.js'
 import {tileFace} from './roofcraft.js'
 import {deck} from './layout.js'
+import {plaque} from './gilding.js'
 
 const marble=0xe1dfd7,granite=0xbfbdb5,cloud=0xd5d3c8,offwhite=0xede9de,
       black=0x181518,oak=0x302125,umber=0x3d2926,bark=0x46302a,
@@ -87,18 +88,26 @@ function lintel(b,x,w,y,center,left){
 }
 
 // Stacked brackets with two tiers of visible rafter ends, tucked in shadow.
-function brackets(b,w,depth,y,n){
+function brackets(b,w,depth,y,n,profile){
   b.box(0,y-.408,0,w*1.354,.222,depth*1.192,black)
   b.box(0,y-.539,0,w*1.331,.082,depth*1.207,oak)
   b.box(0,y-.612,0,w*1.254,.079,depth*1.086,black)
   for(const d of [0,PI])b.at(0,0,0,d,1,()=>{
+    // Fit the raised end of each rafter to the underside of this roof.
+    // On the outermost wing the pitch rises in one direction only.
+    const lift=x=>profile(d?-x:x,0)[1]-y
+    b.grid(22,1,(u,t)=>{
+      const x=(u*2-1)*w*.714
+      return [x,y-.396+(.325+lift(x))*t,depth*(.536+.231*t)]
+    },black)
     for(let j=0;j<=n;j++){
       const x=(j/n*2-1)*w*.674
       for(let k=0;k<2;k++){
         const end=depth*(.697+k*.149)
-        const h=y-.454+k*.148+.045*(x/w)**2
-        b.beam([x,h+.139,.325],[x*(1+.058*k),h,end],.079,.085,k?umber:oak)
-        b.box(x*(1+.058*k),h,end+.021,.058,.063,.021,0x533a2c)
+        const X=x*(1+.058*k)
+        const h=y-.454+k*.148+lift(X)*(.52+.391*k)
+        b.beam([x,y-.328+.156*k,.325],[X,h,end],.079,.085,k?umber:oak)
+        b.rod([X,h,end-.015],[X,h,end+.052],.045,.038,k?0x493426:0x362521,7,0,true)
       }
     }
     for(const x of [-w*.55,0,w*.55])for(let i=0;i<3;i++){
@@ -141,7 +150,7 @@ function smallRoof(b,x,y,r,depth,rise,lift,layer,turn=0){
         b.beam(S(j/17,0,-.249,-.054),S(j/17,.781,-.195),.067,.074,oak)
       }
     })
-    brackets(b,r,depth,y,Math.round(2*r/.16))
+    brackets(b,r,depth,y,Math.round(2*r/.16),profile)
     const ridge=(t,h,z=0)=>p(t,1,h,z)
     b.grid(36,1,(u,v)=>ridge(u,.167,-.079+v*.158),rust)
     for(const d of [1,-1]){
@@ -184,7 +193,7 @@ export function gate(b,x,z){
     for(const d of [-1,1])b.at(0,0,0,d===1?0:PI,1,()=>{
       b.box(0,5.586,.231,2.131,1.106,.103,oak)
       b.box(0,5.62,.281,1.971,.944,.062,0x183361)
-      b.sign(0,5.61,.317,1.901,.819,'蹟勝南城')
+      plaque(b,'gate',0,5.61,.317,1.911,.819)
     })
     for(const d of [-1,1]){
       b.box(d*1.139,5.718,0,.297,1.461,.57,oak)

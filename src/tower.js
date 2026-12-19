@@ -3,6 +3,7 @@ import {deck} from './layout.js'
 import {relief} from './ornaments.js'
 import {sweep} from './atelier.js'
 import {hipRoof} from './roofcraft.js'
+import {plaque} from './gilding.js'
 
 const oak=0x502e25,brown=0x351f1c,seal=0x713428,timber=0x643a31,black=0x211b1c,
       dark=0x28201f,turquoise=0x274c48,aged=0x865336,gilt=0xbb904a,
@@ -171,7 +172,7 @@ function upper(b,side,y,h,r){
   if(round)relief(b,'longevity',0,mid,r+.13,W,H,'window',1.228)
   else{
     b.box(0,mid,r+.118,W+.127,H+.085,.145,brown)
-    b.sign(0,mid+.011,r+.199,W,H-.074,'樓秀甲')
+    plaque(b,'hall',0,mid+.011,r+.199,W,H-.074)
   }
   for(const d of [-1,1]){
     const start=W/2+.035

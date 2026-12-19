@@ -185,6 +185,8 @@ palette = {
     '灯火': shader('丝绢与灯具', .47, lamp=True),
     '雕花': shader('透雕与瓦当', .53, mode='relief', alpha=True),
     '纹样': shader('石雕彩绘', .67, mode='relief'),
+    '漆牌': shader('分板漆地', .34, .068),
+    '贴金': shader('金箔与暗金侧壁', .29, .72),
     '匾额': shader('金字', .33, .58, mode='ink', alpha=True)
 }
 
@@ -225,7 +227,7 @@ def signs(coll, rows):
         text, a, w, h = [sign[k] for k in ('text', 'a', 'w', 'h')]
         left, top, width, height = spec['inscriptions'][text]
         tt = np.float32([[0, 1], [1, 1], [1, 0], [0, 0]])
-        uv = (np.float32([left, top])+tt*np.float32([width, height]))/np.float32([1024, 2828])
+        uv = (np.float32([left, top])+tt*np.float32([width, height]))/np.float32(inscriptions.size[:])
         pos = np.float32([sign['p'] for i in range(4)])
         pos[:, 0] += w*(tt[:, 0]-.5)*cos(a) + .007*sin(a)
         pos[:, 1] -= h*(tt[:, 1]-.5)
@@ -255,7 +257,8 @@ def assemble(part):
     red,green,blue=color[tris[:,0]].T
     classes[(code==0)&(red>.451)&(red>1.28*green)&(green>.232)&(blue<.42)]='陶脊'
     for title, values in [('石材',[8,10,12,18,108,109]), ('瓦作',[11]), ('门窗',[2]), ('灯火',[1,19]),
-                          ('雕花',[101,102,103,104,107]), ('纹样',[100,105,106])]:
+                          ('雕花',[101,102,103,104,107]), ('纹样',[100,105,106]),
+                          ('漆牌',[128]), ('贴金',[129])]:
         classes[np.isin(code, values)]=title
     values = {100:[.867,.841,.804], 101:[.908,.871,.808], 102:[.194,.126,.106],
               103:[.356,.198,.136], 104:[.443,.537,.48], 105:[.128,.372,.354],

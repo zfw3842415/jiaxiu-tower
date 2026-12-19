@@ -17,20 +17,26 @@ function bevel(b,p,depth,col,amount=.074){
 // same undulating bed. A narrow, recessed chamfer catches grazing sunlight.
 const dressing=rng(32751)
 export function revetment(b,x,y,w,h,depth,color,dir,k){
-  const bed=(u,row)=>.017*sin(1.824*u+row*1.35)+.009*cos(5.42*u+row)
-  const X=x+.008,W=w-.016
+  const bed=(u,row)=>.032*sin(1.824*u+row*1.35)+.012*cos(5.42*u+row)+.006*sin(9.18*u-row*3.1)
+  const X=x+.006,W=w-.012
   const cut=(a,b)=>dressing(a,b)
-  const d=depth*.56
-  const corners=[[0,cut(.02,.07)],[cut(.011,.048),0],[W-cut(.025,.078),0],[W,cut(.022,.061)],
-    [W,h-cut(.02,.055)],[W-cut(.021,.082),h],[cut(.015,.04),h],[0,h-cut(.025,.083)]]
-  const face=(u,v,l)=>[X+u,y+v+.009-.018*v/h+mix(bed(X+u,k),bed(X+u,k+1),v/h),dir*l]
+  const d=depth*.621
+  const corners=[[0,cut(.018,.083)],[cut(.011,.061),0],[W*cut(.32,.67),cut(-.003,.008)],
+    [W-cut(.021,.085),0],[W,cut(.016,.078)],[W-cut(-.002,.014),h*cut(.37,.63)],
+    [W,h-cut(.016,.068)],[W-cut(.019,.097),h],[W*cut(.34,.68),h-cut(-.003,.011)],
+    [cut(.012,.065),h],[0,h-cut(.021,.097)],[cut(-.002,.015),h*cut(.38,.62)]]
+  const face=(u,v,l)=>{
+    // A shared rake keeps both sides of a perpend aligned, even as the row leans.
+    const U=X+u,rake=.022*sin(2.469*U+1.64*k)*(v/h-.5)
+    return [U+rake,y+v+.008-.016*v/h+mix(bed(U,k),bed(U,k+1),v/h),dir*l]
+  }
   const outer=corners.map(([u,v])=>face(u,v,.001))
-  const inner=corners.map(([u,v])=>face(mix(u,W*.5,cut(.024,.076)),mix(v,h*.5,cut(.033,.109)),d*cut(.75,1.12)))
-  const middle=face(W*.5,h*.5,d*1.036)
-  for(let i=0;i<8;i++){
-    const j=(i+1)%8
+  const inner=corners.map(([u,v])=>face(mix(u,W*.5,cut(.019,.067)),mix(v,h*.5,cut(.032,.113)),d*cut(.73,1.145)))
+  const middle=face(W*cut(.39,.61),h*cut(.39,.61),d*cut(.947,1.185))
+  for(let i=0;i<corners.length;i++){
+    const j=(i+1)%corners.length
     b.tri(inner[i],inner[j],middle,color,10)
-    b.quad(outer[i],outer[j],inner[j],inner[i],tint(color,.61),10,color)
+    b.quad(outer[i],outer[j],inner[j],inner[i],tint(color,.716),10,color)
   }
 }
 function roundel(b,x,y,z,r,petals=8){

@@ -172,16 +172,11 @@ export function buildSigns(b,uni){
       const c=cn.getContext('2d'),m=vertical?cn.height:cn.width,step=m/text.length
       if(pattern)paintedPanel(c,tag,cn.width,cn.height)
       else{
-        const gate=text==='蹟勝南城',hall=text==='樓秀甲'
         const lacquer=c.createLinearGradient(0,0,0,cn.height)
-        lacquer.addColorStop(0,gate?'#10264c':hall?'#10111b':'#0c2225')
-        lacquer.addColorStop(.138,gate?'#19447e':hall?'#1c1c28':'#0c2427')
-        lacquer.addColorStop(1,gate?'#3375c1':hall?'#2b2b35':'#132629')
+        lacquer.addColorStop(0,'#0c2225')
+        lacquer.addColorStop(.138,'#0c2427')
+        lacquer.addColorStop(1,'#132629')
         c.fillStyle=lacquer;c.fillRect(0,0,cn.width,cn.height)
-        if(hall)for(let j=1;j<3;j++){
-          c.fillStyle='#120e0f';c.fillRect(j*cn.width/3,0,3,cn.height)
-          c.fillStyle='#373030';c.fillRect(j*cn.width/3+3,0,2,cn.height)
-        }
         if(vertical){
           c.strokeStyle='#977545';c.lineWidth=4
           c.strokeRect(8,8,cn.width-16,cn.height-16)
@@ -193,19 +188,9 @@ export function buildSigns(b,uni){
         c.fillStyle=gradient;c.font= 'bold '+(vertical?121:277)+'px STXingkai,"华文行楷",KaiTi,STKaiti,serif'
         c.textAlign='center';c.textBaseline='middle'
         c.shadowColor='#130909';c.shadowOffsetY=8;c.shadowOffsetX=4;c.shadowBlur=4
-        if(gate||hall){
-          c.save()
-          c.translate(0,hall?cn.height*.022:cn.height*.085)
-          c.scale(1,hall?.934:.86)
-          paintLettering(c,text,'#915729')
-          c.shadowColor='#f7d681';c.shadowBlur=2
-          c.translate(-3,-6)
-          c.shadowOffsetY=-2;c.shadowOffsetX=-2
-        }
         if(!paintLettering(c,text,gradient)){
           Array.from(text).forEach((ch,i)=>c.fillText(ch,vertical?cn.width/2:step*(i+.5),vertical?step*(i+.5):cn.height*.552,vertical?125:288))
         }
-        if(gate||hall)c.restore()
       }
       const tex=new T.CanvasTexture(cn);tex.anisotropy=8
       const mat=new T.ShaderMaterial({

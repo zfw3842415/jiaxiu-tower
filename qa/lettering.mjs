@@ -18,7 +18,7 @@ try{
       return {width,height,ink,alpha:btoa(raw)}
     }
     const sheet=document.createElement('canvas')
-    sheet.width=1024;sheet.height=2828
+    sheet.width=1024;sheet.height=2052
     const c=sheet.getContext('2d')
     for(const family of ['STXingkai','KaiTi']){
       c.font='120px monospace'
@@ -39,28 +39,6 @@ try{
       c.textBaseline='middle'
       c.fillStyle=title?'#fff3d6':seal?'#fff1c9':'white'
       const step=(vertical?h:w)/text.length
-      // The gold leaf is applied to individual reliefs on the board. Use
-      // the ink bounds of each character, independent of its type advance.
-      const hall=text==='樓秀甲',gate=text==='蹟勝南城'
-      if(hall||gate){
-        if(hall)c.font='bold 297px KaiTi'
-        c.lineJoin='round';c.strokeStyle='white'
-        c.lineWidth=hall?10:1.5
-        ;[...text].forEach((ch,i)=>{
-          const m=c.measureText(ch)
-          const width=m.actualBoundingBoxLeft+m.actualBoundingBoxRight
-          const height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent
-          c.save()
-          c.translate(step*(i+.5),h*.507)
-          c.scale((hall?(ch==='甲'?.715:.797):.821)*step/width,(hall?.792:.659)*h/height)
-          const dx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2
-          const dy=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2
-          c.strokeText(ch,dx,dy);c.fillText(ch,dx,dy)
-          c.restore()
-        })
-        c.restore()
-        return
-      }
       const bounds=c.measureText(text)
       const center=title?h/2+(bounds.actualBoundingBoxAscent-bounds.actualBoundingBoxDescent)/2:h*.552
       ;[...text].forEach((ch,i)=>c.fillText(ch,vertical?w/2:step*(i+.5),vertical?step*(i+.5):center,title?296:seal?99:vertical?125:Math.min(288,step*.795)))
