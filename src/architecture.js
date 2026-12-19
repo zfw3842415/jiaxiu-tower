@@ -5,7 +5,8 @@ import {archStone,revetment,paving,pierNose,parapet,postHead} from './masonry.js
 import {paintedPanel} from './painting.js'
 import {paintLettering} from './lettering.js'
 import {sweep} from './atelier.js'
-import {ridgeRosette,eavesCorner,crown} from './roofcraft.js'
+import {hipRoof} from './roofcraft.js'
+export {tower} from './tower.js'
 import {PI,TAU,cos,sin,mix,abs,clamp,pow,max,min,rand,pick,tint,blend} from './geometry.js'
 
 const cinnabar=0x642e26,railRed=0x572524,verm=0x963621,walnut=0x382526,
@@ -62,14 +63,15 @@ export function lantern(b,x,y,z,s=1,round=true){
 
 // A face spans a square in plan. Ridges curve in both the slope and hip directions.
 export function roof(b,y,outer,inner,rise,lift,{top=false,simple=false,lights=true,tile=0x2d4b48}={}){
-  const steps=simple?6:11, cols=simple?12:32
+  if(!simple)return hipRoof(b,y,outer,inner,rise,lift,{top,pavilion:true})
+  const steps=6,cols=12
   const profile=(u,v)=>{
     const r=mix(outer,inner,v), a=abs(u)
     return [u*r, y+rise*(.33*v+.67*v*v)+lift*pow(a,3.35)*pow(1-v,1.7),r]
   }
   for(let side=0;side<4;side++)b.at(0,0,0,side*PI/2,1,()=>{
     const pt=(u,v,offset=0,z=0)=>{const p=profile(u,v);p[1]+=offset;p[2]+=z;return p}
-    b.grid(cols,steps,(u,v)=>pt(u*2-1,v),(u,v)=>tint(tile,(1-.41*pow(v,3))*(.84+.39*u)),simple?0:11)
+    b.grid(cols,steps,(u,v)=>pt(u*2-1,v),(u,v)=>tint(tile,(1-.41*pow(v,3))*(.84+.39*u)),11)
     b.grid(cols,steps,(u,v)=>pt(u*2-1,v,-.207),walnut)
     const rim=(a,d,c,mode=0,l=0,k=0)=>{
       b.grid(cols,1,(u,v)=>pt(u*2-1,0,mix(a,d,v),l+k*v),c,mode)
@@ -77,96 +79,19 @@ export function roof(b,y,outer,inner,rise,lift,{top=false,simple=false,lights=tr
     rim(-.27,.006,0x3a272a)
     rim(-.284,-.21,cinnabar,0,.02)
     rim(-.222,-.168,lights?0xffcc83:bronze,lights?1:0,.035)
-    if(lights&&!simple){
-      // A row of small lamps follows the fascia, including the curved ends.
-      for(let j=0;j<cols;j++){
-        const p=pt((j+.5)*2/cols-1,0,-.194,.082)
-        b.glow(...p,.53,0xff942e)
-      }
-    }
     rim(-.17,-.071,teal,0,.022)
     rim(-.073,.005,0xab803d,0,.055)
-    if(!simple){
-      const count=2*Math.floor(outer/.239)
-      // Courses overlap from the ridge towards the eave. Each barrel tile
-      // opens out at its foot, with a narrow shadow line beneath the lip.
-      const courses=Math.max(8,Math.round(Math.hypot(outer-inner,rise)/.319))
-      const lip=v=>{
-        const row=Math.round(v*courses*3)%3
-        const profile=row===0?.91:row===1?1.073:1.014
-        return profile
-      }
-      for(let i=0;i<=count;i++){
-        const u=i/count*2-1
-        const c=tint(blend(tile,0x82948c,.226),rand(.768,1.184))
-        const cap=(a,v)=>{
-          const row=Math.round(v*courses*3),unit=row%3
-          const h=(Math.floor(row/3)+[0,.039,.514][unit])/courses
-          const p=pt(u,h,.013)
-          const r=min(.058*(top?1-.564*h:1),.879*p[2]/count)*lip(v)
-          return [p[0]+r*cos(a*PI),p[1]+r*sin(a*PI),p[2]]
-        }
-        b.grid(phone?4:6,3*courses,cap,(a,v)=>{
-          const n=Math.round(v*courses*3),j=Math.floor(n/3)
-          const glaze=.982+.083*sin(j*34.716+i*15.772)+.049*cos(i*37.141+j*77.28)
-          return tint(c,glaze*(n%3===0?.801:n%3===1?1.088:1))
-        },11)
-        const [x,h,z]=pt(u,0,.014)
-        ridgeRosette(b,x,h,z)
-        if(i%2===0){
-          const A=pt(u,0,-.287),B=pt(u,.55,-.29),mid=pt(u,.275,-.287)
-          b.beam(A,mid,.12,.115,railRed)
-          b.beam(mid,B,.12,.115,railRed)
-          b.box(A[0],A[1],A[2],.123,.1,.035,ivory)
-        }
-      }
-      for(let i=0;i<courses;i++){
-        const v=i/courses
-        const base=tint(tile,.89+.061*sin(i*7.334))
-        b.grid(2*count,2,(k,t)=>{
-          const valley=Math.sin(k*count*PI)**2
-          return pt(k*2-1,v+t/courses,.031-.011*valley+.014*(1-t))
-        },(k,t)=>{
-          const strip=Math.floor(k*count)
-          return tint(base,(1-.139*t)*(.873+.092*cos(strip*4.824+i*2.618)+.244*sin(PI*k*count)**2))
-        },11)
-        b.grid(cols,1,(k,t)=>pt(k*2-1,v,.015+.032*t),0x1f3437)
-      }
-    }else{
-      for(let i=0;i<=cols;i++)b.line(Array.from({length:5},(_,j)=>pt(2*i/cols-1,j/4,.019)),.042,agate,4)
-    }
+    for(let i=0;i<=cols;i++)b.line(Array.from({length:5},(_,j)=>pt(2*i/cols-1,j/4,.019)),.042,agate,4)
     // Raised hip and the turned-up swallowtail at each corner.
     const curve=Array.from({length:steps+1},(_,j)=>pt(1,1-j/steps,.101))
     const tip=curve.at(-1)
     const add=(a,h)=>[tip[0]+a,tip[1]+h,tip[2]+a]
     curve.push(add(.15,.225),add(.255,.449),add(.286,.67))
-    if(simple)b.line(curve,.108,jade,8)
-    else{
-      sweep(b,curve,.147,jade,11,10,44)
-      sweep(b,curve.map(([x,h,z])=>[x,h+.127,z]),.043,lights?0xffcb81:bronze,lights?1:0,7,45)
-      sweep(b,curve.map(([x,h,z])=>[x,h-.113,z]),.049,teal,0,6,45)
-      for(const d of [-1,1]){
-        sweep(b,curve.map(([x,h,z])=>[x+d*.093,h+.045,z-d*.093]),.024,bronze,0,5,44)
-      }
-      eavesCorner(b,tip)
-      for(const k of [.141,.273,.414,.551]){
-        const [x,h,z]=pt(1,k,.182)
-        b.at(x,h,z,PI/4,.88,()=>{
-          b.ball(0,.101,0,.117,.128,.197,bronze,9,5)
-          b.ball(0,.196,.149,.081,.107,.107,0xcd9757,8,5)
-          b.rod([0,.125,-.082],[0,.244,-.266],.049,.016,gold,6)
-          for(const d of [-1,1]){
-            b.rod([d*.06,.225,.134],[d*.097,.343,.102],.034,.004,bronze,6)
-            b.ball(d*.075,.21,.172,.017,.018,.016,jade,6,4)
-          }
-        })
-      }
-    }
+    b.line(curve,.108,jade,8)
     if(lights)b.glow(tip[0],tip[1]-.23,tip[2],.83,0xff8b24)
   })
   if(top){
     const t=y+rise
-    if(!simple)crown(b,t)
     b.pillar(0,t-.17,0,.52,.32,jade,8,0,.37)
     b.pillar(0,t+.08,0,.388,.118,gold,12,lights?1:0)
     b.pillar(0,t+.16,0,.24,.52,bronze,10,0,.096)
@@ -197,53 +122,6 @@ function dougong(b,x,y,z,s){
   })
 }
 
-function windowWall(b,r,h,y,level){
-  const n=level===0?12:10, w=(2*r-.34)/n
-  b.box(0,y+h/2,r,2*r,h,.21,walnut)
-  for(let i=0;i<n;i++){
-    const x=(i-(n-1)/2)*w,clr=tint(pick([0xffad57,0xffcb74,0xffe39c,0xffb854]),rand(.71,1.02))
-    const z=r+.126,a=y+.74,t=y+h-.42
-    b.quad([x-w*.47,a,z],[x+w*.47,a,z],[x+w*.47,t,z],[x-w*.47,t,z],tint(clr,1.09),2,tint(clr,.68))
-    b.box(x,y+.43,z,w*.91,.65,.062,railRed)
-    b.box(x,y+.435,z+.036,w*.68,.437,.035,walnut)
-    b.box(x,y+.435,z+.058,w*.58,.359,.027,cinnabar)
-    b.sign(x,y+.435,z+.074,w*.571,.348,'@panel')
-    const mid=(a+t)*.5
-    if(i===n/2||i===n/2-1){
-      const k=x+(i===n/2?-1:1)*w*.355
-      b.rod([k,a+.374,z+.096],[k,a+.374,z+.127],.071,.061,bronze,10,0,true)
-      b.ball(k,a+.386,z+.151,.031,.031,.044,gold,7,5)
-      sweep(b,v=>[k+.066*sin(TAU*v),a+.326+.073*cos(TAU*v),z+.171],.01,gold,0,6,18)
-    }
-    const slat=(a,h,d,k,c=walnut)=>b.quad([a-d/2,h,z+.091],[a+d/2,h,z+.091],[a+d/2,h+k,z+.091],[a-d/2,h+k,z+.091],c)
-    for(const j of [-1,0,1])slat(x+w*j*.219,a,.033,t-a)
-    for(let j=0;j<=6;j++){
-      const u=mix(a,t,j/6)
-      slat(x,u,w,.041)
-      if(j===1||j===5)slat(x,u-.072,w,.026)
-    }
-    // Stopped diamond fretwork between the long mullions.
-    for(const y0 of [a+(t-a)*.081,mid,t-(t-a)*.078]){
-      const h=min(.177,(t-a)*.071)
-      for(const j of [-1,1]){
-        for(const d of [-1,1]){
-          const V=(x0,y1)=>[x+x0*w*j,y0+d*h*y1,z+.106]
-          b.quad(V(.015,.938),V(.015,.762),V(.318,0),V(.382,0),railRed)
-          b.quad(V(.22,.701),V(.22,.552),V(.412,.052),V(.412,.205),walnut)
-          if(y0===mid)b.quad(V(.028,.491),V(.028,.331),V(.149,0),V(.204,0),bronze)
-        }
-      }
-    }
-    for(const k of [-1,1])b.box(x+k*w*.465,y+h/2,z+.043,.058,h,.108,cinnabar)
-    for(const k of [a,t])b.box(x,k,z+.089,w,.093,.105,railRed)
-  }
-  b.box(0,y+h-.212,r+.107,r*2,.32,.245,teal)
-  for(let i=0;i<6;i++){
-    const x=(i-2.5)*r/3
-    b.box(x,y+h-.196,r+.251,r*.27,.162,.064,jade)
-    b.sign(x,y+h-.196,r+.288,r*.287,.213,'@frieze')
-  }
-}
 function plaque(b,x,y,z,w,h,text,vertical=false){
   b.box(x,y,z,w+.15,h+.15,.17,0x36161b)
   b.box(x,y,z+.1,w+.03,h+.03,.093,gold)
@@ -281,73 +159,6 @@ export function balustrade(b,x1,x2,z,y,{stonework=true,spacing=1.61,lamps=false,
 }
 
 export {deck,bridgeZ,riverLeft,riverRight} from './layout.js'
-export function tower(b){
-  b.at(0,1.377,0,0,1,()=>towerAbove(b))
-}
-function towerAbove(b){
-  const foot=deck+.47
-  for(let i=0;i<3;i++){
-    const r=5.98-i*.169
-    b.box(0,deck+.09+i*.15,0,r*2,.18,r*2,i===1?stone:ivory)
-  }
-  const levels=[
-    [foot,9.21,4.57,5.47,7.44,4.24,1.48,1.27],
-    [10.44,13.60,3.79,4.21,5.917,3.45,1.51,1.06],
-    [14.88,17.96,3.18,3.52,4.797,.104,4.45,1.21]
-  ]
-  for(let i=0;i<3;i++){
-    const [y,eaves,r,posts,outer,inner,rise,lift]=levels[i]
-    const h=eaves-y-.30
-    b.box(0,y+h*.5,0,r*2,h,r*2,walnut)
-    b.box(0,eaves-.31,0,posts*2+.443,.196,posts*2+.443,railRed)
-    if(i){
-      b.box(0,y+.22,0,posts*2+.43,.498,posts*2+.43,cinnabar)
-      b.box(0,y+.45,0,posts*2+.53,.104,posts*2+.53,bronze)
-    }
-    for(let side=0;side<4;side++)b.at(0,0,0,PI*side/2,1,()=>{
-      windowWall(b,r,h,y,i)
-      for(let j=0;j<3;j++){
-        const x=posts*(j*2/3-1),w=i?.164:.218,c=i?cinnabar:ivory
-        b.pillar(x,y,posts,w,h,c,14,0,w*.94)
-        b.pillar(x,y,posts,w*1.49,.16,stone,10)
-        b.pillar(x,y+.14,posts,w*1.36,.182,i?railRed:ivory,10,0,w*1.09)
-        for(const k of [h-.704,h-.419,.33])b.pillar(x,y+k,posts,w*1.087,.081,bronze,12)
-        if(!i){
-          b.pillar(x,y+h-.59,posts,w*1.06,.53,railRed,12)
-          b.at(x,y+h-.66,posts,0,1,()=>{
-            for(const d of [-1,1])b.beam([0,-.35,0],[d*.694,.18,0],.137,.175,teal)
-          })
-        }
-      }
-      for(let j=0;j<6;j++)dougong(b,(j/3-1)*posts,eaves-.961,posts,.92)
-      b.box(0,eaves-.784,posts,posts*2+.45,.254,.38,cinnabar)
-      b.box(0,eaves-.614,posts+.146,posts*2+.52,.057,.198,bronze)
-      b.box(0,eaves-.368,posts+.517,posts*2+1.23,.187,.357,teal)
-      b.box(0,eaves-.478,posts+.67,posts*2+1.19,.055,.105,gold,1)
-      for(let j=0;j<6;j++){
-        const x=posts*((j+.5)/3-1)
-        b.box(x,eaves-.798,posts+.266,posts/3-.211,.241,.096,railRed)
-        b.sign(x,eaves-.798,posts+.317,posts/3-.247,.219,'@frieze')
-        b.sign(x,eaves-.367,posts+.699,posts/3-.18,.171,'@frieze')
-      }
-      if(i===0){
-        balustrade(b,-5.56,-1.86,5.66,y,{spacing:1.26,scale:.95})
-        balustrade(b,1.86,5.56,5.66,y,{spacing:1.26,scale:.95})
-        if(side%2===0)for(const d of [-1,1])lantern(b,d*1.28,eaves-1.25,posts+.39,.756)
-        for(const d of [-1,1]){
-          lantern(b,d*3.65,eaves-1.365,posts+.482,.845)
-          plaque(b,d*1.824,y+1.84,posts+.192,.278,2.80,d===1?'五百年穩占鰲磯':'數千仞高凌牛渡',true)
-        }
-      }else{
-        if(i===2&&side%2===0)plaque(b,0,eaves-1.297,posts+.528,4.406,1.712,'樓秀甲')
-        if(i===1)balustrade(b,-posts,posts,posts+.193,y+.441,{stonework:false,spacing:1.42,scale:.734})
-
-      }
-    })
-    roof(b,eaves,outer,inner,rise,lift,{top:i===2})
-  }
-}
-
 export function buildSigns(b,uni){
   const group=new T.Group(),sheets=new Map()
   for(const {p,a,w,h,text,vertical} of b.signs){
@@ -359,25 +170,57 @@ export function buildSigns(b,uni){
       const c=cn.getContext('2d'),m=vertical?cn.height:cn.width,step=m/text.length
       if(pattern)paintedPanel(c,tag,cn.width,cn.height)
       else{
-        c.fillStyle='#0c2427';c.fillRect(0,0,cn.width,cn.height)
-        c.strokeStyle='#d99638';c.lineWidth=vertical?4:7
-        c.strokeRect(8,8,cn.width-16,cn.height-16)
-        c.strokeStyle='#ffe29b';c.lineWidth=vertical?2:3
-        c.strokeRect(16,16,cn.width-32,cn.height-32)
+        const gate=text==='蹟勝南城',hall=text==='樓秀甲'
+        const lacquer=c.createLinearGradient(0,0,0,cn.height)
+        lacquer.addColorStop(0,gate?'#10264c':hall?'#10111b':'#0c2225')
+        lacquer.addColorStop(.138,gate?'#19447e':hall?'#1c1c28':'#0c2427')
+        lacquer.addColorStop(1,gate?'#3375c1':hall?'#2b2b35':'#132629')
+        c.fillStyle=lacquer;c.fillRect(0,0,cn.width,cn.height)
+        if(hall)for(let j=1;j<3;j++){
+          c.fillStyle='#120e0f';c.fillRect(j*cn.width/3,0,3,cn.height)
+          c.fillStyle='#373030';c.fillRect(j*cn.width/3+3,0,2,cn.height)
+        }
+        if(vertical){
+          c.strokeStyle='#977545';c.lineWidth=4
+          c.strokeRect(8,8,cn.width-16,cn.height-16)
+        }
         const gradient=c.createLinearGradient(0,0,0,cn.height)
-        gradient.addColorStop(0,'#ffd068');gradient.addColorStop(.46,'#fff4af');gradient.addColorStop(.88,'#f5ba58')
+        gradient.addColorStop(0,'#af6826');gradient.addColorStop(.25,'#e6ad57')
+        gradient.addColorStop(.48,'#ffdb81');gradient.addColorStop(.68,'#e3a447')
+        gradient.addColorStop(.91,'#f1c267')
         c.fillStyle=gradient;c.font= 'bold '+(vertical?121:277)+'px STXingkai,"华文行楷",KaiTi,STKaiti,serif'
         c.textAlign='center';c.textBaseline='middle'
-        c.shadowColor='#63380f';c.shadowOffsetY=6;c.shadowBlur=2
+        c.shadowColor='#130909';c.shadowOffsetY=8;c.shadowOffsetX=4;c.shadowBlur=4
+        if(gate||hall){
+          c.save()
+          c.translate(0,hall?cn.height*.022:cn.height*.085)
+          c.scale(1,hall?.934:.86)
+          paintLettering(c,text,'#915729')
+          c.shadowColor='#f7d681';c.shadowBlur=2
+          c.translate(-3,-6)
+          c.shadowOffsetY=-2;c.shadowOffsetX=-2
+        }
         if(!paintLettering(c,text,gradient)){
           Array.from(text).forEach((ch,i)=>c.fillText(ch,vertical?cn.width/2:step*(i+.5),vertical?step*(i+.5):cn.height*.552,vertical?125:288))
         }
+        if(gate||hall)c.restore()
       }
       const tex=new T.CanvasTexture(cn);tex.anisotropy=8
       const mat=new T.ShaderMaterial({
-        uniforms:{board:{value:tex},phase:uni.phase,art:{value:pattern?1:0}},
+        uniforms:{board:{value:tex},phase:uni.phase,art:{value:pattern?1:0},noiseMap:uni.noiseMap},
         vertexShader:'varying vec2 uvV;void main(){uvV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader:'varying vec2 uvV;uniform sampler2D board;uniform vec3 phase;uniform float art;void main(){vec3 c=texture2D(board,uvV).rgb;vec3 lit=mix(vec3(1.),vec3(.785,.717,.673)+phase.y*vec3(.211,.113,.011)-phase.z*vec3(.068,.157,.104),art);gl_FragColor=vec4(c*lit,1.);}'})
+        fragmentShader:`varying vec2 uvV;uniform sampler2D board,noiseMap;uniform vec3 phase;uniform float art;
+        void main(){
+          vec3 c=texture2D(board,uvV).rgb;
+          float gilding=smoothstep(.31,.87,c.r);
+          float fleck=texture2D(noiseMap,uvV*vec2(1.96,.98)).r;
+          vec2 st=min(uvV,1.-uvV);
+          float edge=smoothstep(.0,.09,min(st.x*1.91,st.y));
+          vec3 lit=mix(vec3(.962,.974,.982),vec3(.694,.674,.653),art);
+          lit+=phase.y*vec3(.13,.04,-.09)+phase.z*vec3(.112,-.093,-.218);
+          lit*=.811+.189*edge+(.11+.14*gilding)*(fleck-.5);
+          gl_FragColor=vec4(c*lit+gilding*vec3(.114,.079,.031)*(phase.y+phase.z),1.);
+        }`})
       sheets.set(text,{mat,position:[],uv:[],index:[]})
     }
     const {position,uv,index}=sheets.get(text),start=position.length/3
@@ -681,29 +524,4 @@ export function pavilion(b,x,z,y,s=1,sign=false){
   })
 }
 
-export function gate(b,x,z){
-  b.at(x,deck,z,PI*.5,1.134,()=>{
-    for(const i of [-1,1])for(const r of [1.93,3.94]){
-      const h=r>3?4.36:5.64
-      b.box(i*r,h/2,0,.357,h,.371,ivory)
-      b.box(i*r,.621,0,.62,1.25,.65,stone)
-      b.box(i*r,h-.22,0,.656,.457,.587,stone)
-    }
-    for(const k of [-1,0,1]){
-      const y=k?4.22:5.58,w=k?2.328:4.70,x=k*3.09
-      b.box(x,y-.61,0,w,1.13,.34,ivory,10)
-      b.box(x,y-.135,0,w+.24,.22,.478,stone)
-      if(!k){
-        b.at(0,0,0,PI,1,()=>plaque(b,0,y-.65,.195,3.251,.70,'城南胜迹'))
-        plaque(b,0,y-.65,.195,3.251,.70,'城南胜迹')
-      }
-      for(const side of [-1,1]){
-        const pt=(u,v)=>[x+(u-.5)*(w+1.09),y+.94*v*v+.516*pow(abs(u*2-1),4)*(1.-v*.669),side*1.103*(1-v)]
-        b.grid(22,7,pt,0x487485,11)
-        for(let k=0;k<=23;k++)b.line(Array.from({length:7},(_,i)=>pt(k/23,i/6)),.034,0x688786,5)
-        b.line(Array.from({length:17},(_,i)=>pt(i/16,0)),.074,gold,6,1)
-        b.line(Array.from({length:17},(_,i)=>pt(i/16,1)),.11,bronze)
-      }
-    }
-  })
-}
+export {gate} from './gate.js'

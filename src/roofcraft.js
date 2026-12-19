@@ -1,80 +1,184 @@
-import {PI,TAU,sin,cos,abs,mix,tint,pow,blend} from './geometry.js'
+import {phone} from './device.js'
+import {PI,TAU,cos,sin,mix,abs,clamp,pow,max,min,tint,blend} from './geometry.js'
 import {sweep} from './atelier.js'
+import {relief} from './ornaments.js'
 
-const gilt=0xefbb65,metal=0x9d6131,copper=0xbd824b,soapstone=0x20404a,jade=0x387077
-// The hip ornaments are built along the local diagonal from the eave corner.
-export function eavesCorner(b,tip){
-  b.at(...tip,PI/4,1,()=>{
-    const lift=(x,y,z)=>[x,y,z]
-    const curve=(pts,r,c,n=6,m=pts.length*2,f=0)=>sweep(b,pts,r,c,f,n,m)
-    // Open, swept-back throat and a cap shaped like a fish tail.
-    const backbone=[[0,.078,-.924],[0,.168,-.427],[0,.349,-.146],[0,.549,.123],[0,.63,.322],[0,.534,.439]]
-    curve(backbone,t=>.036+.101*pow(sin(PI*t),.721),jade,11,21)
-    curve(backbone.map(([x,h,z])=>[x,h+.109,z]),t=>.019+.021*sin(t*PI),gilt,7,23)
-    for(const s of [-1,1]){
-      const Pt=(x,y,z)=>lift(s*x,y,z)
-      for(let j=0;j<4;j++){
-        const y=.177+j*.094,z=-.6+j*.116
-        curve([Pt(.047,y,z-.226),Pt(.132,y,z-.053),Pt(.11,y-.085,z+.086),Pt(.052,y-.079,z+.11)],.021,j%2?metal:copper,5,9)
-      }
-      curve([Pt(.03,.419,-.06),Pt(.126,.601,-.123),Pt(.132,.76,-.278),Pt(.079,.789,-.359)],t=>.045*(1-t)+.004,gilt,6,13)
-      curve([Pt(.131,.667,-.157),Pt(.182,.773,-.133),Pt(.182,.886,-.178)],t=>.023*(1-t)+.004,metal)
-      b.ball(s*.1,.563,.163,.072,.069,.077,copper,9,5)
-      b.ball(s*.152,.564,.177,.031,.033,.035,soapstone,9,5)
-      b.ball(s*.171,.577,.196,.014,.016,.016,gilt,7,4)
-      curve([Pt(.059,.504,.276),Pt(.162,.458,.276),Pt(.182,.469,.133),Pt(.136,.518,.118)],t=>.017+.012*sin(t*PI),metal)
-      curve([Pt(.016,.504,.312),Pt(.109,.454,.446),Pt(.18,.384,.411),Pt(.223,.436,.33),Pt(.189,.494,.28)],t=>.014*(1-t)+.004,gilt)
+const jade=0x526e63,deep=0x25302e,umber=0x371f1b,russet=0x914729,patina=0x795135,
+      clay=0xac663c,stone=0xd9ba79,brass=0xb68452,metal=0x443432,lead=0x352d29
+
+// Tiles run down the slope. The triangular courses stop at the hip instead
+// of converging into a single vertex behind the finial.
+export function tileFace(b,{r,point,cut,run,kind='tower'}){
+  const small=kind==='gate',pavilion=kind==='pavilion'
+  const n=2*Math.round(r/(small?.187:pavilion?.198:.235))
+  const pitch=2*r/n,rad=pitch*.262
+  const cols=phone?4:6,groups=Math.ceil(run/(small?.199:.294))
+  const color=small?0x62786f:pavilion?0x456256:0x456459
+  for(let i=0;i<=n;i++){
+    const x=(i-n/2)*pitch,end=cut(x)
+    if(end<.004)continue
+    const count=max(1,Math.ceil(groups*end)),m=3*count
+    const glaze=tint(color,.936+.089*sin(17.81*i+r)+.047*cos(35.27*i+run))
+    const M=(a,t)=>{
+      const step=Math.round(t*m),k=step%3
+      const v=min(end,(Math.floor(step/3)+[0,.069,.599][k])/groups)
+      const radius=rad*(k===0?.918:k===1?1.058:.996)
+      const [X,Y,Z]=point(x,v)
+      return [X+cos(PI*a)*radius,Y+.019+sin(PI*a)*radius,Z]
     }
-    b.ball(0,.51,.371,.113,.078,.119,copper,9,6)
-    b.ball(0,.429,.329,.102,.058,.097,soapstone,9,6)
-    b.ball(0,.378,.342,.111,.039,.121,metal,9,5)
-    curve([[0,.676,.409],[0,.786,.449],[0,.917,.446],[0,1.032,.414]],t=>.087*(1-t)+.005,gilt,8)
-    for(const s of [-1,1])curve([[s*.042,.65,.416],[s*.107,.774,.411],[s*.113,.84,.374],[s*.048,.884,.33]],t=>.027*(1-t)+.003,copper)
-    // Bell, pendulum and thin lozenge-shaped wind vane.
-    b.at(0,-.356,-.052,0,1,()=>{
-      b.pillar(0,-.34,0,.011,.37,metal,7)
-      curve(t=>[.041*cos(TAU*t),-.356+.055*sin(TAU*t),0],.009,gilt,5,16)
-      const edge=(u,t)=>{
-        const r=.051+.038*t+.054*t**5
-        return [r*sin(TAU*u),-.396-.211*t-.013*t*t*cos(TAU*u*6),r*cos(TAU*u)]
-      }
-      b.grid(24,8,edge,(u,v)=>tint(copper,.88+.158*cos(TAU*u*6)))
-      for(const t of [.21,.82,.958])b.grid(24,1,(u,v)=>{
-        const [x,y,z]=edge(u,t+v*.04)
-        return [x*1.08,y,z*1.08]
-      },gilt)
-      b.pillar(0,-.736,0,.009,.331,metal,6)
-      b.ball(0,-.631,0,.041,.051,.041,gilt,8,5)
-      const vane=[[0,-.687,0],[.051,-.764,0],[0,-.904,0],[-.051,-.764,0]]
-      for(let i=0;i<4;i++)b.tri(vane[i],vane[(i+1)%4],[0,-.768,.025],i%2?copper:gilt)
+    b.grid(cols,m,M,(a,t)=>{
+      const j=Math.round(t*m),g=Math.floor(j/3)
+      const value=.847+.274*sin(PI*a)+.066*sin(g*2.48+i*3.472)+.071*cos(i*5.46+g*6.615)
+      return tint(glaze,value*[.736,1.127,.973][j%3])
+    },11)
+    const [X,Y,Z]=point(x,0),tip=small?.059:.095
+    b.rod([X,Y+.012,Z-.013],[X,Y-.018,Z+tip],rad*1.044,rad*1.203,jade,phone?7:10,11,true)
+    relief(b,'drip',X,Y-.018,Z+tip+.004,rad*2.58,rad*2.58,'drip',1.113)
+    if(i===n)continue
+    const x1=x+pitch,stop=cut(x1)
+    const pale=tint(glaze,.802+.088*cos(i*11.3))
+    const plate=(u,v)=>{
+      const step=Math.round(v*m),k=step%3
+      const at=(Math.floor(step/3)+[0,.108,.619][k])/groups
+      const [X,Y,Z]=point(x+u*pitch,min(mix(end,stop,u),at))
+      const trough=.028*pow(sin(PI*u),1.13)
+      return [X,Y+.012-trough+(k===1?.015:.0),Z]
+    }
+    b.grid(4,m,plate,(u,t)=>{
+      const j=Math.round(t*m)
+      return tint(pale,(.79+.17*sin(PI*u)+.067*sin(i*9.91+Math.floor(j/3)*2.73))*[.769,1.116,.927][j%3])
+    },11)
+    // Scalloped drip tiles project beyond the fascia. The light bevel is
+    // visible from below and the trough itself is visible from above.
+    const drip=(u,v)=>{
+      const [X,Y,Z]=point(x+pitch*u,0)
+      const droop=.049*pow(sin(PI*u),2)+.039*pow(sin(PI*u),5)
+      return [X,Y+.017-.029*sin(PI*u)-v*(.039+droop),Z+(tip-.012)*(1-v*.113)]
+    }
+    b.grid(6,3,drip,(u,t)=>tint(t>.97?0x819285:glaze,.846+.191*cos(PI*u)),11)
+    b.grid(5,1,(u,v)=>{const p=drip(u,0);p[2]-=v*tip;return p},pale,11)
+  }
+}
+
+function roofTip(b,s){
+  // Glazed tail / seated guardian, with the fine lightning strap returning
+  // into the ridge. One ornament per corner, no procession along the hip.
+  const c=(p,r,col,n=7,m=13)=>sweep(b,p,r,col,0,n,m)
+  const body=[[-.038,.031,-.55],[-.026,.095,-.21],[0,.16,.025],[0,.348,.175],[0,.534,.195]]
+  c(body,t=>(.17-.102*t)*s,clay)
+  for(const d of [-1,1]){
+    c([[d*.094,.101,-.352],[d*.117,.168,-.066],[d*.09,.284,.069],[d*.067,.467,.126]],.022*s,patina)
+    c([[d*.041,.342,.174],[d*.097,.454,.141],[d*.067,.491,.009],[d*.037,.587,-.103]],t=>(.053-.044*t)*s,metal)
+    c([[d*.054,.147,.123],[d*.081,.314,.289],[d*.059,.562,.293],[0,.679,.193]],t=>(.078-.069*t)*s,russet)
+    b.ball(d*.08,.374,.085,.042,.043,.052,brass,7,4)
+    b.ball(d*.106,.379,.077,.014,.017,.028,metal,6,4)
+  }
+  c([[0,.416,.219],[0,.522,.15],[0,.613,.205],[0,.67,.322]],t=>.056*s*(1-t*.941),patina)
+  c([[0,.176,-.41],[0,.514,-.21],[0,.734,.082],[0,.736,.367],[0,.315,.491],[0,-.033,.242]],.0068,lead,4,15)
+  for(const d of [-1,1])c([[d*.067,.119,-.415],[d*.103,.191,-.294],[d*.087,.159,-.144]],.019,stone)
+}
+
+function spire(b,base,scale){
+  // Lathed copper shoulders, lotus collar, hollow-looking ring joints.
+  b.at(0,base,0,0,scale,()=>{
+    const rings=[[0,.91],[.063,1.002],[.118,.974],[.221,.842],[.44,.661],[.544,.453],
+      [.585,.392],[.631,.411],[.691,.341],[.744,.357],[.779,.296],[1.43,.294],[1.472,.376],
+      [1.538,.342],[1.637,.408],[1.79,.436],[1.921,.417],[2.047,.357],[2.138,.235],[2.19,.299],
+      [2.244,.294],[2.277,.196],[2.497,.19],[2.554,.241],[2.615,.186],[2.678,.196],[2.899,.153],
+      [2.968,.088],[3.024,.155],[3.093,.132],[3.181,.057],[3.373,.044],[3.41,.081],[3.488,.04],[3.548,.001]]
+    const scallop=a=>.114*cos(4*a)+.023*cos(8*a)
+    b.grid(48,rings.length-1,(u,v)=>{
+      const [h,r]=rings[Math.round(v*(rings.length-1))]
+      const a=u*TAU,t=1-clamp(h/.642)
+      const w=r*(1+.095*t*cos(4*a))
+      return [w*sin(a),h+scallop(a)*t+.032*t,w*cos(a)]
+    },(u,v)=>{
+      const j=Math.round(v*(rings.length-1)),h=rings[j][0]
+      return tint(h<.58?0x80644c:h>2.66?0xa36a33:patina,(.919+.115*sin(u*TAU*8+v*14))*(j%4===1?1.184:.926))
     })
+    for(let i=0;i<24;i++){
+      b.at(0,0,0,i*TAU/24,1,()=>{
+        const angle=i*TAU/24
+        const petal=(a,t)=>{
+          const h=.084+.46*t
+          const r=.955-t*.493+.068*sin(PI*t)+.036*sin(PI*a)
+          return [(a-.5)*(.037+.162*sin(PI*t)**.612),h+(scallop(angle)+.032)*(1-t),r*(1+.094*cos(4*angle)*(1-t))]
+        }
+        b.grid(6,6,petal,(a,t)=>blend(0x836747,0xe4c785,.32+.39*sin(PI*a)+.177*cos(i)))
+        sweep(b,t=>petal(.5,t),.015,metal,0,4,7)
+        sweep(b,t=>[0,1.56+t*.535,.353+.104*sin(t*PI)-.111*t*t],t=>.012+.017*sin(PI*t),brass,0,5,8)
+      })
+    }
+    for(const [y,r,h] of [[.653,.406,.025],[.788,.341,.021],[1.401,.318,.03],[1.484,.39,.042],[2.129,.309,.021],[2.402,.201,.03],[2.577,.258,.022],[3.017,.157,.018]]){
+      b.pillar(0,y,0,r,h,brass,32)
+      b.pillar(0,y-.031,0,r*.969,.031,metal,32)
+    }
+    b.pillar(0,3.48,0,.012,.2,metal,6,0,.005)
+    b.glow(0,1.83,0,.92,0xff9f43)
   })
 }
-export function ridgeRosette(b,x,y,z){
-  b.rod([x,y-.007,z],[x,y-.035,z+.107],.066,.079,jade,10,0,true)
-  b.rod([x,y-.035,z+.106],[x,y-.035,z+.118],.063,.061,soapstone,10,0,true)
-  for(let i=0;i<6;i++){
-    const a=i*TAU/6
-    const p=(r,h,k)=>[x+r*sin(a+h),y-.035+r*cos(a+h),z+k]
-    b.quad(p(.013,0,.124),p(.033,-.414,.121),p(.055,0,.122),p(.033,.414,.121),copper)
+
+export function hipRoof(b,y,r,inner,rise,lift,{top=false,pavilion=false}={}){
+  const diff=r-inner,steps=phone?14:24,cols=48
+  const eave=x=>lift*(.19*abs(x)**2.45+.81*abs(x)**5.04)
+  const pt=(x,v)=>{
+    const width=r-v*diff,X=x*(1-.057*v)
+    return [X,y+rise*(.246*v+.754*v*v)+eave(X/width)*pow(1-v,1.83),width]
   }
-  b.rod([x,y-.035,z+.119],[x,y-.035,z+.134],.019,.015,gilt,6,0,true)
-}
-export function crown(b,t){
-  b.pillar(0,t-.059,0,.446,.124,jade,16,0,.431)
-  for(let i=0;i<12;i++){
-    const a=i*TAU/12
-    b.at(0,t,0,a,1,()=>{
-      const p=(u,v)=>[(u-.5)*.172*(.11+sin(PI*v)),.181+.311*v,.18+.158*(1-v)+.052*sin(PI*v)+.022*cos(u*TAU)]
-      b.grid(5,4,p,(u,v)=>blend(metal,gilt,u))
-      b.rod(p(.5,.195),p(.5,.798),.013,.006,metal,4)
-    })
+  const cut=x=>min(1,(r-abs(x))/(diff-.057*abs(x)))
+  const regular=(u,v,h=0,l=0)=>{
+    const width=r-v*diff
+    const p=pt(width*(2*u-1)/(1-.057*v),v)
+    return [p[0],p[1]+h,p[2]+l]
   }
-  for(const h of [.387,.466,.829,.911,1.041])b.pillar(0,t+h,0,h<.5?.193:h>1?.086:.118,.041,h>.856?gilt:metal,14)
-  for(let i=0;i<8;i++){
-    const a=i*TAU/8
-    b.at(0,t,0,a,1,()=>{
-      sweep(b,[[0,.468,.166],[0,.568,.243],[0,.731,.217],[0,.853,.12]],.014,gilt,0,5,11)
-    })
-  }
+  for(let face=0;face<4;face++)b.at(0,0,0,face*PI*.5,1,()=>{
+    b.grid(cols,steps,(u,v)=>regular(u,v,-.028),deep,11)
+    b.grid(cols,steps,(u,v)=>regular(u,v,-.246),(u,v)=>tint(umber,.64+.29*(1-v)))
+    tileFace(b,{r,point:pt,cut,run:Math.hypot(diff,rise),kind:pavilion?'pavilion':'tower'})
+    const edge=(h,k,z,c,mode=0)=>b.grid(cols,1,(u,v)=>regular(u,0,mix(h,k,v),z),c,mode)
+    edge(-.273,-.022,-.018,0x312122)
+    edge(-.26,-.192,.002,0x452726)
+    edge(-.198,-.17,.003,0x995531)
+    edge(-.163,-.083,-.026,0x21171b)
+    edge(-.293,-.257,-.032,0xebb76b,1)
+    const number=Math.round(2*r/.264)
+    for(let j=1;j<number;j++){
+      const u=j/number
+      const p=regular(u,0,-.314,-.031),q=regular(u,.061,-.289),s=regular(u,.43,-.317)
+      b.beam(p,q,.084,.105,0x36211a)
+      b.beam(q,s,.079,.102,0x402720)
+      b.box(p[0],p[1],p[2],.084,.085,.035,0x795540)
+      if(j%3===1)b.glow(...regular(u,0,-.293,.038),.776,0xff9b32)
+    }
+    // Continuous lime fillet, weathered terracotta cap and inset side
+    // mouldings. Maintain the tangent all the way through the raised tip.
+    const hip=(t,h=0,offset=0)=>{
+      const p=regular(1,1-t,h)
+      return [p[0]+offset,p[1],p[2]-offset]
+    }
+    const base=(t,h)=>hip(t,h+.051)
+    const strip=(d,k,z,w,col)=>{
+      b.grid(steps,1,(t,v)=>hip(t,mix(d,k,v),mix(z,w,v)),(t,v)=>{
+        const hue=.943+.067*sin(34.1*t)+.069*cos(45*t+r)
+        return tint(col,hue*(.846+.196*v))
+      })
+    }
+    for(const sign of [-1,1]){
+      strip(-.061,.154,sign*.138,sign*.105,stone)
+      strip(.154,.291,sign*.105,sign*.076,clay)
+      sweep(b,t=>hip(t,.164,sign*.104),.022,patina,0,5,steps)
+      sweep(b,t=>hip(t,.294,sign*.069),.021,russet,0,5,steps)
+      for(let j=1;j<steps;j+=2)b.rod(hip(j/steps,.027,sign*.126),hip(j/steps,.273,sign*.082),.009,.009,0xd8ae7d,5)
+    }
+    b.grid(steps,2,(t,v)=>hip(t,.291+.023*sin(PI*v),.078*(v*2-1)),0x8e4a2f)
+    b.quad(hip(1,-.052,.14),hip(1,-.052,-.14),hip(1,.15,-.108),hip(1,.15,.108),stone)
+    b.quad(hip(1,.15,.108),hip(1,.15,-.108),hip(1,.3,-.075),hip(1,.3,.075),patina)
+    const cable=t=>hip(t,.422+.248*t**7+.093*cos(t*TAU*1.98))
+    sweep(b,cable,.0064,lead,0,4,32)
+    for(let j=1;j<7;j++)b.rod(hip(j/7,.284),cable(j/7),.009,.006,metal,4)
+    const tip=base(1,.187)
+    b.at(...tip,PI/4,pavilion?.67:top?.729:.895,()=>roofTip(b,1))
+    b.glow(tip[0],tip[1]-.46,tip[2],.771,0xff8b24)
+  })
+  if(top)spire(b,y+rise-.033,pavilion?.451:1)
 }

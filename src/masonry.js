@@ -1,3 +1,4 @@
+import {relief} from './ornaments.js'
 import {sin,cos,PI,TAU,abs,mix,blend,tint,rng,max,min,pow} from './geometry.js'
 const random=rng(1798)
 const cut=10,grey=0x989183,buff=0xd6c9b2,cream=0xe6dbc4,iron=0x625a54
@@ -183,32 +184,27 @@ export function parapet(b,x,spacing){
     b.box(a,.795,d*.07,w,.032,.039,buff,cut)
     b.box(a,.277,d*.079,w-.092,.023,.029,cream,cut)
   }
-  const m=(w-.119)/4
-  for(let j=-2;j<=1;j++){
-    const l=a+j*m,r=l+m
-    for(const h of [-1,1]){
-      const lo=.538+h*.172,hi=.538-h*.172
-      b.beam([l,lo,0],[r,hi,0],.123,.066,0xd4cbbd,cut)
+  const inside=w-.175
+  if((Math.round(x/spacing)%3)===1){
+    relief(b,'coins',a,.535,0,inside+.043,.419,'rail',1.022)
+    for(const d of [-1,1])relief(b,'coins',a,.535,d*.039,inside+.043,.419,'rail',1.015)
+  }else{
+    // Two interlocking lozenges, with a smaller square in the centre.
+    const segment=(l,bottom,r,top,depth=.096)=>b.beam([a+l*inside,bottom,0],[a+r*inside,top,0],depth,.057,0xe2dbce,cut)
+    for(const d of [-1,1]){
+      segment(-.362,.532,-.132,.532+d*.195)
+      segment(-.132,.532+d*.195,.131,.532)
+      segment(.362,.532,.132,.532+d*.195)
+      segment(.132,.532+d*.195,-.131,.532)
+      for(const k of [-1,1])segment(k*.503,.532,k*.281,.532+d*.192)
     }
-    b.box((l+r)*.5,.539,0,.109,.108,.149,cream,cut)
   }
 }
 export function postHead(b,x){
-  b.box(x,.95,0,.19,.088,.19,0xb3a893,cut)
-  b.pillar(x,.972,0,.141,.071,cream,8,cut,.121)
-  b.pillar(x,1.043,0,.12,.12,buff,8,cut,.078)
-  b.pillar(x,1.162,0,.079,.072,cream,8,cut,.016)
-  // Lotus petals.
-  for(let i=0;i<8;i++){
-    const t=i*TAU/8
-    const pos=(a,h,r)=>[x+sin(t+a)*r,1.001+h,cos(t+a)*r]
-    const P=pos(0,.074,.158),edge=[pos(-.399,.036,.122),pos(0,.162,.089),pos(.399,.036,.122),pos(0,-.01,.12)]
-    for(let k=0;k<4;k++)b.tri(P,edge[k],edge[(k+1)%4],k<2?cream:buff,cut)
-  }
-  for(const d of [-1,1]){
-    b.box(x,.558,.104*d,.147,.456,.012,grey,cut)
-    b.box(x,.55,.112*d,.119,.413,.014,cream,cut)
-    b.box(x,.287,0,.264,.042,.262,buff,cut)
-    b.box(x,.832,0,.239,.062,.243,grey,cut)
-  }
+  // Low, flat multi-step caps seen beside the tower and on the bridge.
+  b.box(x,.939,0,.219,.083,.217,cream,cut)
+  b.box(x,.994,0,.18,.047,.176,buff,cut)
+  b.box(x,1.037,0,.217,.056,.216,cream,cut)
+  b.box(x,1.081,0,.198,.042,.195,cream,cut)
+  b.box(x,.288,0,.224,.033,.226,buff,cut)
 }
