@@ -5,23 +5,35 @@ import {resolve} from 'node:path'
 const url=pathToFileURL(resolve('index.html')).href
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 try{
-  for(const [w,h,dpr,mobile] of [[1920,1080,1,false],[1536,864,2,false],[390,844,3,true],[320,640,2,true]]){
+  for(const [w,h,dpr,mobile] of [[426,778,3,true],[320,640,2,true],[390,844,3,true],[1920,1080,1,false],[1536,864,2,false]]){
     const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,offline:true,hasTouch:mobile,isMobile:mobile})
     const p=await ctx.newPage(),errors=[]
     p.on('pageerror',e=>errors.push(String(e)))
     await p.addInitScript(()=>{
+      // Hold Three.js at its first frame to check the loading screen in isolation.
+      const raf=window.requestAnimationFrame.bind(window),pending=[]
+      window.requestAnimationFrame=fn=>pending.push(fn)
+      window.startScene=()=>{window.requestAnimationFrame=raf;pending.forEach(fn=>raf(fn))}
       window.inkRegions=new Set()
       const original=CanvasRenderingContext2D.prototype.drawImage
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
-        if(image.naturalWidth===1024&&image.naturalHeight===3128)
+        if(image.naturalWidth===1024&&image.naturalHeight===2828)
           window.inkRegions.add(args.slice(0,4).join(','))
         return original.call(this,image,...args)
       }
     })
     await p.goto(url)
+    const initial=await p.evaluate(()=>Array.from(document.querySelectorAll('h1 img,#loader img'),i=>
+      [i.alt,i.src.startsWith('data:image/png;base64,'),i.complete,i.naturalWidth,i.offsetWidth>0]))
+    assert.deepEqual(initial,[['甲秀楼',true,true,900,true],['贵阳',true,true,100,true],['正在绘制甲秀楼…',true,true,1120,true]])
+    assert.equal(await p.evaluate(()=>window.inkRegions.size),0)
+    const titleBox=await p.locator('h1').boundingBox()
+    if(mobile)await p.screenshot({path:'qa/loading-'+w+'.png'})
+    await p.evaluate(()=>window.startScene())
     await p.waitForSelector('body.ready')
-    assert.equal(await p.evaluate(()=>window.inkRegions.size),9,'All plaques and the title use embedded artwork')
-    assert.equal(await p.locator('h1 .inked canvas').count(),2)
+    assert.equal(await p.evaluate(()=>window.inkRegions.size),7,'All seven plaques use embedded artwork')
+    assert.deepEqual(await p.locator('h1').boundingBox(),titleBox)
+    assert(await p.locator('#loader').isHidden())
     if(mobile)await p.screenshot({path:'qa/lettering-'+w+'.png'})
     const result=await p.evaluate(()=>{
       const v=document.querySelector('canvas'),gl=v.getContext('webgl2')
