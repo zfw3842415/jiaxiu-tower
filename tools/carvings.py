@@ -18,7 +18,7 @@ bpy.ops.object.delete(use_global=False)
 scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
-scene.cycles.samples = 1
+scene.cycles.samples = 3
 scene.cycles.use_denoising = False
 scene.cycles.use_preview_denoising = False
 N = 2048
@@ -148,10 +148,66 @@ def floral_border(x,y,s,r,h):
         spiral(x+s*r*(.69+.64*j),y+h*(.22+j*.38),r*.303,pi/2,-s,.08,.036)
     petal(x+s*.04,y+.042,s*.91+pi*(s<0),r*.79,r*.123,.11,r*.101)
 
+def dragon():
+    # Right of the pearl the animal has a long curling tail. Model the
+    # ridged body, fin, swept crest, two open claws and the whiskers
+    # separately so that their shadows cross one another.
+    spline=path([(9.141,1.187,.176),(9.612,.991,.134),(10.292,.586,.145),
+                 (11.012,.636,.151),(12.117,1.385,.175),(12.819,1.434,.168),
+                 (13.522,.656,.113),(14.261,.336,.119),(14.895,.466,.161),
+                 (15.146,.941,.144),(14.887,1.289,.197),(14.477,1.157,.219)])
+    def radius(t):return .046+.219*(1-t**2)
+    tube(spline,radius,thick=.77,n=22,m=154)
+    def ridge(t,u,z=0.):
+        x,y,h=spline(t)
+        a,b,_=spline(max(0.,t-.002))
+        c,d,_=spline(min(1.,t+.002))
+        r=radius(t)
+        scale=r*u/max(.00001,hypot(c-a,d-b))
+        return x-(d-b)*scale,y+(c-a)*scale,h+z+r*.77*max(0,1-u*u)**.5
+    for i in range(27):
+        t=.045+.028*i
+        for j in range(3):
+            u=-.88+.559*j
+            a=t+.013*(j%2)
+            tube([ridge(a,u),ridge(a+.008,u+.158),ridge(a+.009,u+.391),
+                  ridge(a,u+.574)],.019,thick=.72,n=7,m=6)
+        if i<24:
+            x,y,z=ridge(t,.927)
+            tube([(x,y,z),(x+.09,y+.119,z+.021),(x+.23,y+.187,z+.014)],
+                 lambda v:.007+.047*(1-v),n=8,m=9)
+    for x,y in [(10.058,.848),(12.327,1.346)]:
+        tube([(x,y,.096),(x+.289,y-.123,.222),(x+.404,.404,.246),(x+.689,.327,.254)],
+             lambda v:.064+.039*sin(pi*v))
+        for j in range(3):
+            tube([(x+.628,.361,.263),(x+.787+.12*j,.163+.16*j,.26),
+                  (x+.957+.107*j,.194+.156*j,.281)],lambda v:.067-.063*v)
+    for j in range(5):
+        tube([(9.323,1.26,.21),(9.669,1.536-j*.125,.236),(10.11,1.386-j*.133,.218),
+              (10.431+j*.095,1.671-j*.16,.199)],lambda v:.011+.068*sin(pi*v)**.78)
+    ball(9.208,1.241,.208,.497,.339,.212,-.172,44)
+    ball(8.896,1.105,.319,.364,.104,.132,-.073,28)
+    ball(8.612,1.206,.303,.112,.146,.087,n=22)
+    ball(9.061,1.314,.407,.114,.107,.051,n=22)
+    ball(9.036,1.31,.446,.053,.048,.028,n=16)
+    tube([(8.858,1.366),(9.081,1.484),(9.361,1.451),(9.637,1.751)],
+         lambda v:.021+.059*sin(pi*v),.438)
+    tube([(8.671,.894),(9.083,.883),(9.32,1.091)],.053,.258)
+    for i in range(5):
+        x=8.752+i*.078
+        tube([(x,1.037),(x-.029,.938+i*.01)],lambda v:.028-.023*v,.312,m=5)
+    for k in range(2):
+        tube([(8.662,1.206),(8.512,1.043),(8.634,.691-.12*k),(9.13,.563-.12*k),
+              (9.433,.246-.093*k)],.026,.353)
+    spiral(9.829,.394,.243,pi*.6,-1,.074,.044)
+    spiral(13.962,1.402,.314,-pi*.41,1,.09,.043)
+    floral_border(15.85,.086,-1,.634,1.744)
+
 def lintel():
-    # Facing phoenixes lifting a centre pearl, with folded primary feathers,
-    # long layered tails, brows, beaks and a central fan of leaves.
-    for d in [-1,1]:
+    # The left-hand bird has a comb, two tiers of primary feathers and a
+    # returning tail. Leave raised ribbons of cloud between the animals.
+    dragon()
+    for d in [-1]:
         def p(x,y):return 8+d*x,y
         def line(pts,r,z):tube([p(x,y) for x,y in pts],r,z,.69)
         def feather(x,y,a,l,w,z,t):petal(*p(x,y),a if d>0 else pi-a,l,w,z,t*d)
@@ -177,6 +233,16 @@ def lintel():
         spiral(*p(.56,.598),.451,pi*.48,-d,.094,.072)
         for j in range(3):
             feather(.088,.82,1.28-.44*j,.617-.062*j,.09,.09,.082)
+        for j in range(4):
+            for i in range(4):
+                x=2.944+j*.284
+                y=.542+.106*i+.027*(j%2)
+                line([(x,y),(x+.086,y-.04),(x+.174,y+.021)],.021,.258)
+        for i in range(4):
+            x=4.377+.681*i
+            spiral(*p(x,.277),.176,.214,1,.104,.041)
+    spiral(8.491,.528,.453,pi*.52,-1,.142,.061)
+    tube([(8.,.184),(7.916,.696),(8.095,.947),(8.,1.271)],.065,.081)
     rosette(8,1.397,.397,.089,8)
     finish('phoenix')
     for d in [-1,1]:
@@ -209,6 +275,9 @@ def lintel():
                 else:
                     spiral(*p(.306,.313),.237,a+pi,1,.096,.047)
             rosette(cx,.75,.278,.166,6)
+            for j in range(10):
+                a=tau*j/10
+                ball(cx+.411*cos(a),.75+.384*sin(a),.159,.052,.052,.051,n=10)
             for j in [-1,1]:
                 petal(cx+j*.54,.73,pi*(j<0),.657,.102,.071,.176*j)
         finish(['emblems','knots'][k])
@@ -288,7 +357,7 @@ def openwork():
     for k in range(2):
         for d in [-1,1]:
             for n in range(-5,20):
-                t=.363+k*.059
+                t=.423-k*.031
                 b=(n+.5)*t
                 def at(x):return (x,b+(x-.75)*d*.93)
                 x0=max(.04,.75+(.026-b)/.93 if d>0 else .75+(b-4.97)/.93)
@@ -299,14 +368,31 @@ def openwork():
                 for l,r in zip(edges,edges[1:]):
                     x,y=at((l+r)/2)
                     if r-l<.01 or (.546<x<.954 and 1.679<y<3.328):continue
-                    stick(at(l),at(r),.023 if k else .026,.021+d*.006,1.16)
+                    if k:
+                        stick(at(l),at(r),.022,.021+d*.006,1.16)
+                    else:
+                        # The front transom is made of staggered, broken
+                        # lines. Add a shallow elbow where each pair meets.
+                        u=l
+                        while u<r-.0001:
+                            w=min(r,u+t/.93)
+                            x1,y1=at(u)
+                            x2,y2=at(w)
+                            xm=(x1+x2)*.5
+                            ym=(y1+y2)*.5+(-1)**n*d*.071*(w-u)/.455
+                            stick((x1,y1),(xm,ym),.021,.024+d*.006,1.21)
+                            stick((xm,ym),(x2,y2),.021,.024+d*.006,1.21)
+                            u=w
         frame(.535,1.65,.43,1.7,.042)
         frame(.594,1.735,.312,1.522,.014,.067)
         frame(.042,.042,1.416,4.916,.025)
         for s in [-1,1]:
             y=2.5+s*.88
             for d in [-1,1]:
-                tube([(.75+d*.214,y),(.75+d*.198,y+.139*s),(.75+d*.064,y+.21*s),(.75,y+.355*s)],.034,.032)
+                tube([(.75+d*.214,y),(.75+d*.198,y+.139*s),(.75+d*.064,y+.21*s),(.75,y+.355*s)],.029,.032)
+                if not k:
+                    stick((.75+d*.231,y),(.75+d*.418,y+s*.226),.022,.053)
+                    stick((.75+d*.418,y+s*.226),(.75+d*.674,y+s*.221),.022,.053)
         finish('glass' if k else 'sash')
 openwork()
 
@@ -350,14 +436,15 @@ def rounds():
     finish('tendril')
     for i in range(3):
         x=.12+i*2.43
-        frame(x+.68,.52,1.07,1.071,.073)
+        frame(x+.678,.43,1.074,1.265,.071)
         for d in [-1,1]:
             for s in [-1,1]:
                 def p(u,v):return x+1.211+d*u,1.061+s*v
-                for seq in [[(.537,.293),(.86,.293),(.86,.941)],[(1.217,.158),(1.217,.631),(.86,.631)],
-                            [(.547,.546),(.547,.939),(.064,.939),(.064,.539)]]:
+                for seq in [[(.537,.187),(.902,.187),(.902,.494),(.535,.494)],
+                            [(1.215,.049),(1.215,.741),(.86,.741),(.86,.974)],
+                            [(.543,.614),(.543,.942),(.041,.942),(.041,.633)]]:
                     for a,b in zip(seq,seq[1:]):
-                        stick(p(*a),p(*b),.065)
+                        stick(p(*a),p(*b),.07)
     finish("key")
 rounds()
 
@@ -367,6 +454,7 @@ def sculptures():
     # out from the post. These two ornaments are also exported in 3D.
     ball(c,2.15,.094,1.439,1.38,.728,n=44)
     ball(c,1.018,.432,1.046,.329,.394,n=28)
+    ball(c,.904,.614,.748,.191,.332,n=32)
     for d in [-1,1]:
         ball(c+d*1.217,3.232,.134,.535,.745,.29,-d*.49,28)
         loop(c+d*1.263,3.357,.323,.389,.112,.327,n=32)
@@ -377,6 +465,19 @@ def sculptures():
         ball(c+d*.626,2.565,.895,.195,.199,.167,n=22)
         ball(c+d*.626,2.565,1.042,.105,.105,.063,n=12)
         loop(c+d*.677,2.549,.39,.36,.072,.862,n=38)
+        tube([(c+.098*d,2.442,.736),(c+.386*d,2.182,.898),(c+.974*d,2.226,.773),
+             (c+1.118*d,2.467,.628)],lambda t:.046+.029*sin(t*pi))
+        for j in range(3):
+            tube([(c+d*.191,3.159+j*.082,.579),(c+d*.397,3.293+j*.079,.511),
+                  (c+d*.874,3.306+j*.057,.469)],lambda t:.015+.031*sin(t*pi))
+        for j in range(5):
+            a=pi*(.187+.149*j)
+            ball(c+d*(.474+.233*cos(a)),1.705+.124*sin(a),1.139,.028,.03,.037,n=12)
+        spiral(c+d*1.101,1.012,.267,.422,d,.711,.042)
+        tube([(c+d*.51,1.393,1.014),(c+d*.562,1.182,1.029),(c+d*.515,1.022,1.054)],
+             lambda t:.018+.108*(1-t)**.72,n=12)
+        tube([(c+d*.143,.861,.499),(c+d*.374,.572,.47),(c+d*.192,.372,.397),(c+d*.123,.223,.365)],
+             lambda t:.011+.094*(1-t)**.7,n=12)
         tube([(c+d*.124,2.79,.792),(c+d*.601,3.017,.847),(c+d*1.08,2.965,.717),(c+d*1.512,3.103,.356)],
               lambda t:.061+.103*sin(pi*t),n=14)
         for j in range(3):
@@ -453,7 +554,7 @@ def project(name, goal):
     return dict(min=low.tolist(),size=span.tolist(),vertices=blob(values),triangles=blob(indices))
 
 metadata = dict(blender=bpy.app.version_string,engine='Cycles',layout=layout,
-                parts={'lion':project('lion',3200),'scroll':project('scroll',1020)})
+                parts={'lion':project('lion',9850),'scroll':project('scroll',2040)})
 print('Mesh export complete', flush=True)
 mat=bpy.data.materials.new('Data - world XY and occlusion')
 mat.use_nodes=True
@@ -474,7 +575,7 @@ sep=node('SeparateXYZ',-620,0)
 link(encode.outputs[0],sep.inputs[0])
 ao=node('AmbientOcclusion',-848,-244)
 ao.inputs['Distance'].default_value=.253
-ao.samples=16
+ao.samples=24
 range_ao=node('Math',-610,-233)
 range_ao.operation='MULTIPLY_ADD'
 range_ao.inputs[1].default_value=.812
