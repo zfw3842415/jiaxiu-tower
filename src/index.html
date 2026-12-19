@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#162537">
+<title>甲秀楼 · 贵阳南明河</title>
+<style>
+:root{color-scheme:dark;--ink:#162235a6;--rim:#ffedc14d;--gold:#ffdf9e;--pad:clamp(22px,3.25vw,68px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{width:100%;height:100%}
+body{overflow:hidden;user-select:none;font-family:"Microsoft Yahei","PingFang SC",sans-serif;margin:0;background:#142031;color:#fff4db}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+canvas.inspecting{cursor:crosshair}
+canvas{-webkit-touch-callout:none}
+#shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0c152643,transparent 20%,transparent 77%,#05122280),radial-gradient(ellipse 84% 85% at center,transparent 50%,#0811272b 89%,#0711275c);transition:opacity .4s}
+#ui{position:absolute;inset:0;pointer-events:none;transition:opacity .36s}
+header{position:absolute;top:calc(var(--pad) * .83);left:var(--pad);filter:drop-shadow(0 2px 7px #0f182c6b)}
+h1{font-family:"STXingkai","华文行楷","Xingkai SC","KaiTi","STKaiti",serif;font-size:clamp(48px,4.64vw,86px);font-weight:400;color:#fff3d6;letter-spacing:.015em;display:flex;margin:0 0 9px -.046em;align-items:center;line-height:1}
+.seal{writing-mode:vertical-rl;border:1px solid #ffd7a5;outline:2px solid #ae3429;background:#b73325;font:normal .23em/1.06 "KaiTi","STKaiti",serif;letter-spacing:2px;margin-left:11px;padding:4px 2px 2px;border-radius:2px;color:#fff1c9}
+.en{letter-spacing:.27em;display:flex;align-items:center;justify-content:space-between;padding:0 .23em;font:normal clamp(10px,.85vw,15px) Georgia,serif;color:#fff0cd}
+.en:before,.en:after{content:"";display:inline-block;background:#f8d9a9aa;width:12%;height:1px}
+button{position:relative;cursor:pointer;pointer-events:auto;color:inherit;font:inherit;outline-offset:5px;border:none;background:none;display:inline-flex;align-items:center;justify-content:center;padding:0;gap:9px;-webkit-tap-highlight-color:transparent;transition:background-color .25s,color .25s,transform .2s}
+button:active{transform:scale(.965)}
+button:focus-visible{outline:2px solid var(--gold)}
+button:hover{background-color:#efcf8f2e}
+svg{height:20px;width:20px;flex-shrink:0;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.tools{position:absolute;right:var(--pad);top:calc(var(--pad) * .86);display:flex;gap:12px;align-items:flex-start}
+.glass{border:1px solid var(--rim);background-color:var(--ink);backdrop-filter:blur(16px);box-shadow:0 4px 21px #06102015,inset 0 1px #ffe4bb0d}
+.tools button,#still{height:44px;border-radius:26px;padding:0 17px;font-size:14px;letter-spacing:.05em}
+button.glass:hover{background-color:#29354acd;border-color:#ffebbd99}
+.tools .solo,#still{width:44px;padding:0}
+#music[aria-pressed=true]{color:var(--gold);border-color:#ffce7899}
+#music[aria-pressed=true] .mute,#music[aria-pressed=false] .sound{display:none}
+.sound{height:19px;display:flex;align-items:center;gap:2px}
+.sound i{height:100%;width:2px;background:currentColor;transform-origin:center;animation:beat .85s alternate infinite ease-in-out;border-radius:2px}
+.sound i:nth-child(2){animation-delay:-.38s}.sound i:nth-child(3){animation-delay:-.67s}.sound i:nth-child(4){animation-delay:-.09s}.sound i:nth-child(5){animation-delay:-.46s}
+@keyframes beat{0%{transform:scaleY(.2)}100%{transform:scaleY(1)}}
+nav{position:absolute;bottom:var(--pad);left:50%;transform:translateX(-50%);display:flex;padding:5px;border-radius:36px;align-items:center;gap:4px;pointer-events:auto}
+nav button{font-family:'STSong','SimSun',serif;font-size:16px;white-space:nowrap;padding:0 22px;letter-spacing:.08em;border-radius:28px;height:45px;font-weight:600}
+nav svg{width:23px;height:23px;stroke-width:1.35}
+nav button[aria-pressed=true]{color:#372412;background:linear-gradient(110deg,#ffe4ae,#e1b979);box-shadow:0 1px 6px #26140f40}
+nav hr{width:1px;height:17px;background:#ffdc9c52;border:none;margin:0 4px}
+#tips{position:absolute;left:var(--pad);bottom:calc(var(--pad) + 18px);display:flex;align-items:center;gap:10px;color:#fffbecde;font-size:13px;letter-spacing:.04em;text-shadow:0 1px 4px #041221}
+#tips svg{width:18px;height:20px}
+#tips .touch{display:none}
+#tips kbd{font:12px Arial,sans-serif;line-height:17px;border:1px solid #fff9;border-radius:4px;padding:0 5px;margin-left:8px}
+#tips span+svg{margin-left:10px}
+#still{position:absolute;right:var(--pad);bottom:calc(var(--pad) + 6px)}
+#err{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;line-height:2;width:min(80%,550px)}
+#loader{position:absolute;top:50%;width:100%;text-align:center;color:#ffde9e;letter-spacing:.24em;font:16px STSong,SimSun,serif}
+#credits{position:absolute;left:var(--pad);bottom:calc(10px + env(safe-area-inset-bottom));pointer-events:auto;font:11px/1.66 "Microsoft Yahei",sans-serif;letter-spacing:.013em;color:#fffff5dc;text-decoration:none;text-shadow:0 1px 3px #07101e,0 1px 7px #07101e}
+#credits:hover{text-decoration:underline}
+body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.ready) #still{visibility:hidden}
+#toast{pointer-events:none;position:absolute;bottom:calc(var(--pad) + 80px);left:50%;transform:translateX(-50%);background:#111c30d4;padding:10px 19px;opacity:0;transition:opacity .28s;border-radius:20px;font-size:14px;white-space:nowrap}
+#toast.show{opacity:1}
+@media(max-width:1150px){#tips{display:none}nav button{padding:0 18px;font-size:15px}}
+@media(pointer:coarse){#tips>*{display:none}#tips .touch{display:block}}
+@media(max-width:790px){
+ :root{--pad:18px}
+ header,.tools{top:calc(20px + env(safe-area-inset-top))}
+ .tools{gap:8px}
+ .tools button,#still{height:39px;width:39px;padding:0}
+ .tools .solo{width:39px}
+ .tools .label{display:none}
+ nav{bottom:calc(18px + env(safe-area-inset-bottom));gap:1px;padding:4px}
+ nav button{font-size:13px;min-width:70px;letter-spacing:0;gap:5px;padding:0 12px;height:41px}
+ nav hr{margin:0 1px}
+ #still{bottom:calc(85px + env(safe-area-inset-bottom))}
+}
+@media(max-width:575px){
+ h1{font-size:42px;margin-bottom:5px}.en{font-size:9px;letter-spacing:.16em}.seal{margin-left:6px}
+ nav{border-radius:22px}
+ nav button{flex-direction:column;gap:4px;min-width:0;width:clamp(62px,21vw,92px);border-radius:18px;height:60px;font-size:13px;padding:0 4px}
+ nav svg{height:21px;width:21px}
+ #still{bottom:calc(103px + env(safe-area-inset-bottom))}
+ #toast{bottom:calc(110px + env(safe-area-inset-bottom))}
+}
+@media(max-height:520px){:root{--pad:14px}header,.tools{top:12px}h1{font-size:38px}.en{display:none}#still{bottom:17px}}
+@media(min-width:791px) and (max-width:1320px){#tips{display:none}nav button{padding:0 16px}}
+@media(max-width:790px){nav button{padding:0 9px;font-size:13px}}
+@media(max-width:620px){nav{border-radius:21px}nav button{width:22vw;min-width:0;height:55px;flex-direction:column;gap:4px;border-radius:18px;padding:0 1px;letter-spacing:0;font-size:clamp(11px,3.05vw,14px)}}
+:is(#details,#locations){position:absolute;left:var(--pad);top:clamp(140px,11vw,182px);border-radius:19px;padding:4px;display:grid;gap:2px;pointer-events:auto}
+:is(#details,#locations) button{padding:0 14px;height:34px;letter-spacing:.066em;border-radius:16px;font-size:14px}
+:is(#details,#locations) button[aria-pressed=true]{color:#ffdf9e;background:#ffdda02b}
+@media(max-width:790px),(max-height:520px){
+  :is(#details,#locations){top:calc(102px + env(safe-area-inset-top));display:flex;padding:3px}
+  :is(#details,#locations){max-width:calc(100vw - 36px);border-radius:16px;flex-wrap:wrap}
+  #credits{font-size:9px;bottom:calc(1px + env(safe-area-inset-bottom))}
+  #locations button{padding:0 7px}
+  :is(#details,#locations) button{font-size:12px;padding:0 10px;height:29px}
+}
+@media(max-height:520px){:is(#details,#locations){top:62px}}
+@media(min-width:851px){
+  .aerial header{opacity:0}
+  .aerial #locations{top:auto;bottom:calc(var(--pad) + 72px)}
+}
+@media(min-width:851px) and (max-height:506px){
+  :is(#details,#locations){top:66px;display:grid;grid-template-columns:auto auto}
+  .aerial #locations{bottom:82px}
+  #tips{display:none}
+}
+#resolution b{font:bold 11px/15px Arial, sans-serif;letter-spacing:.02em;border:1.3px solid currentColor;border-radius:3px;min-width:23px;text-align:center}
+#resolution[aria-pressed=true]{color:#ffedc3}
+@media(max-width:620px){nav button{width:22vw}}
+@media(max-width:380px){.tools{gap:4px}.tools button,.tools .solo{width:32px;height:34px}h1{font-size:37px}}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="贵阳甲秀楼三维场景，可拖动旋转、滚轮缩放"></canvas>
+<div id="shade"></div>
+<div id="ui">
+<header><h1>甲秀楼<span class="seal">贵阳</span></h1><div class="en">JIAXIU TOWER</div></header>
+<div class="tools">
+<button id="resolution" class="glass" title="切换为流畅画质（Q）" aria-label="切换为流畅画质（Q）" aria-pressed="true"><b>HQ</b><span class="label">超清</span></button>
+<button id="daylight" class="glass" title="切换时辰（T）" aria-label="切换时辰"><svg viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 2v4M3 7l2.5 2.5M21 7l-2.5 2.5"/></svg><span class="label">暮色</span></button>
+<button id="music" class="glass" aria-pressed="false" title="播放古风音乐（M）" aria-label="播放古风音乐"><svg class="mute" viewBox="0 0 24 24"><path d="M8 17V5l12-2v12M8 9l12-2"/><ellipse cx="5" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/></svg><span class="sound"><i></i><i></i><i></i><i></i><i></i></span><span class="label">古风音乐</span></button>
+<button class="glass solo" id="fullscreen" title="全屏（F）" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button>
+</div>
+<div id="tips"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4"/></svg><span>拖动旋转</span><svg viewBox="0 0 24 24"><path d="M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4"/></svg><span>滚轮缩放</span><kbd>Z</kbd><span>按住看细节</span><span class="touch">单指旋转 · 双指缩放 · 长按看细节</span></div>
+<div id="details" class="glass" role="group" aria-label="建筑近景" hidden>
+<button aria-pressed="true">桥上望楼</button><button>涵碧亭</button><button>桥拱石砌</button><button>飞檐彩绘</button><button title="从甲秀楼向西看（6）">楼前望河</button><button title="沿南明河下游看（7）">顺流远眺</button>
+</div>
+<div id="locations" class="glass" role="group" aria-label="七个照片机位和航拍俯视" hidden>
+<button title="对应照片 1，入夜后的浮玉桥">灯映浮玉</button><button title="对应照片 2，南明河与两岸街区">河湾全景</button><button title="对应照片 3，隔河望甲秀楼">隔河望楼</button><button title="对应照片 4，朝向远处的南明桥">远望南明桥</button><button title="对应照片 5，从甲秀广场上空望向翠微园">涵碧亭上空</button><button title="对应照片 6，眺望浮玉桥和北岸">回望北岸</button><button title="对应照片 7，贴近水面看塔影">临水塔影</button><button title="垂直俯视浮玉桥、甲秀楼和河湾（9）">航拍俯视</button>
+</div>
+<a id="credits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" title="河道、道路和部分建筑轮廓据 OpenStreetMap 数据整理">© OpenStreetMap 贡献者</a>
+<nav id="riverbar" aria-label="游览视角" class="glass">
+<button data-view="0" aria-pressed="true" title="临水观楼（1）"><svg viewBox="0 0 24 24"><path d="M12 2v3M4 9q4 0 8-5 4 5 8 5l-2 1H6L4 9ZM7 10v4m10-4v4m-7-4v5m4-5v5M3 15q3 0 5-2m8 0q2 2 5 2M5 15v3m14-3v3M3 20h18"/></svg>临水观楼</button>
+<button data-view="1" aria-pressed="false" title="漫步浮玉桥（2）"><svg viewBox="0 0 24 24"><path d="M2 13q10-10 20 0M2 17q10-10 20 0M5 14V7m7 4V4m7 10V7M2 20q2-2 5 0t5 0 5 0 5 0"/></svg>浮玉桥上</button>
+<button data-view="2" aria-pressed="false" title="七个照片机位（3）和航拍俯视（9）"><svg viewBox="0 0 24 24"><path d="M3 17h15a3.5 3.5 0 1 0-1-7 6 6 0 0 0-11-1 4 4 0 0 0-1 8M6 14h5a2 2 0 1 0-2-2M7 20h10"/></svg>实景机位</button>
+<hr>
+<button data-view="3" aria-pressed="false" title="开启或暂停自动环游（4）"><svg viewBox="0 0 24 24"><path d="M9 6C-1 8 0 16 10 17l-3-3m3 3-3 3M15 18c10-2 9-10-1-11l3-3m-3 3 3 3"/><circle cx="12" cy="12" r="2"/></svg>自动环游</button>
+</nav>
+<button class="glass" id="still" aria-label="保存无界面照片" title="保存无界面照片（P）"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+</div>
+<div id="toast" role="status"></div>
+<div id="err" hidden></div>
+<div id="loader" role="status">正在绘制甲秀楼…</div>
+<noscript>请在浏览器里启用 JavaScript 以观看本场景。</noscript>
+<!-- bundle -->
+</body>
+</html>

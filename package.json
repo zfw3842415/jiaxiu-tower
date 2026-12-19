@@ -1,0 +1,26 @@
+{
+  "name": "jiaxiu-river",
+  "private": true,
+  "version": "1.0.0",
+  "description": "贵阳甲秀楼 · Three.js 交互式南明河风景",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node qa/smoke.mjs",
+    "test:density": "node qa/density.mjs",
+    "test:reflection": "node qa/reflection.mjs",
+    "preview:album": "node qa/album.mjs",
+    "preview:stills": "node qa/stills.mjs",
+    "test:views": "node qa/proof.mjs",
+    "preview:film": "node qa/film.mjs",
+    "test:film": "node qa/check-film.mjs",
+    "test:audio": "node qa/audio.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10",
+    "playwright-core": "1.56.1"
+  }
+}

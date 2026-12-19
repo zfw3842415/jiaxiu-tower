@@ -1,0 +1,51 @@
+import {build} from 'esbuild'
+import {readFile,writeFile} from 'node:fs/promises'
+import {chromium} from 'playwright-core'
+import {pathToFileURL} from 'url'
+import {resolve} from 'path'
+
+export async function studio(width=1280,height=720){
+  let code=await readFile('src/main.js','utf8')
+  const last=code.lastIndexOf('requestAnimationFrame(step)')
+  const instrument=`
+    function shot(t,j,mode,pan){
+      renderer.info.reset()
+      boat(t);birds(t)
+      let [conf,light]=cameraPath(t)
+      phase.set(...light)
+      if(j==='tour'){
+        pose=presets()[0];dest={...pose}
+        tour=false;pose.az=0;phase.set(0,1,0)
+        select(3)
+        updateCamera(1.7)
+        updateCamera(t/.083)
+        conf=null
+      }
+      if(Array.isArray(j)){conf=j;phase.set(...(mode??[1,0,0]))}
+      if(conf){
+        camera.position.fromArray(conf)
+        camera.lookAt(...conf.slice(3,6))
+        camera.fov=conf[6]
+        camera.updateProjectionMatrix()
+      }
+      world.draw(t,true,true,Boolean(pan))
+      const info=renderer.info.render
+      return [camera.position.toArray(),info.triangles,info.calls,uni.reproject.value]
+    }
+    window.shot=shot
+    window.views=photoPoses
+    window.getAudio=score
+  `
+  code="import {cameraPath} from '../qa/sequence.mjs'\nimport {score} from './music.js'\n"+code.slice(0,last)+instrument+code.slice(last+'requestAnimationFrame(step)'.length)
+  const result=await build({stdin:{contents:code,resolveDir:resolve('src')},bundle:true,minify:true,write:false,format:'iife'})
+  const html=(await readFile('src/index.html','utf8')).replace('<!-- bundle -->',()=>'<script>'+result.outputFiles[0].text+'</script>')
+  const path=resolve('qa/studio.html')
+  await writeFile(path,html)
+  const browser=await chromium.launch({headless:true,channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling']})
+  const page=await browser.newPage({viewport:{width,height}})
+  page.on('console',msg=>console.log(msg.type(),msg.text().slice(0,650)))
+  page.on('pageerror',e=>console.error(e.stack))
+  await page.goto(pathToFileURL(path).href)
+  await page.waitForFunction(()=>typeof shot==='function')
+  return {page,browser}
+}

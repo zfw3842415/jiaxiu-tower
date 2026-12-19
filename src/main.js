@@ -1,0 +1,360 @@
+import {woodland} from './woodland.js'
+import * as T from 'three'
+import {PI,clamp,max,min,Batch,tiles,cos,sin,mix,abs} from './geometry.js'
+import {makeWorld,halos} from './world.js'
+import {tower,bridges,pavilion,gate,buildSigns,deck,bridgeZ} from './architecture.js'
+import {background,banks,island,foliage,garden} from './scenery.js'
+import {axis,riverDistance,bridgeRise,riverLeft,riverRight,tingX} from './layout.js'
+import {city} from './city.js'
+import {music} from './music.js'
+import {ferry,floatingLeaves,swallows} from './river.js'
+
+const el=id=>document.getElementById(id)
+const canvas=el('view')
+function fail(msg){
+  el('loader').hidden=true;el('ui').hidden=true
+  el('err').textContent=msg;el('err').hidden=false
+}
+requestAnimationFrame(()=>{
+  try{init()}catch(e){
+    console.error(e)
+    fail('场景未能初始化，请使用支持 WebGL 2 的新版浏览器并开启硬件加速。')
+  }
+})
+function init(){
+const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
+renderer.info.autoReset=false
+const world=makeWorld(renderer), {camera,scene,uni,phase,solid}=world
+const sets=[]
+function collect(name,build,cell=0){
+  const b=new Batch()
+  build(b)
+  const m=b.mesh(solid);m.name=name;sets.push(...tiles(m,cell))
+  if(b.halos.length)scene.add(halos(b.halos,uni))
+  if(b.signs.length)scene.add(buildSigns(b,uni))
+}
+collect('甲秀楼',tower)
+collect('浮玉桥',b=>{
+  bridges(b);pavilion(b,tingX,axis(tingX),deck,1.127,true);gate(b,riverLeft-1.4,axis(riverLeft))
+},17)
+collect('鳌矶',island)
+collect('庭树与柳',garden)
+collect('西湖路、翠微园与南明桥',banks,66)
+const buildings=new Batch()
+city(buildings)
+const district=buildings.mesh(solid)
+district.name='南明河街区'
+sets.push(...tiles(district,117))
+world.bake(sets)
+foliage(world)
+woodland(world)
+const mountains=new Batch()
+background(mountains)
+scene.add(...tiles(mountains.mesh(solid),416))
+scene.traverse(obj=>{
+  if(obj.isMesh&&obj.material!==undefined&&(obj.material===solid||obj.material.uniforms?.board))
+    obj.layers.set(1)
+})
+const boat=ferry(world),birds=swallows(world)
+floatingLeaves(world)
+const aim=new T.Vector3()
+function view(x,y,z,tx,ty,tz,fov){
+  const d=Math.hypot(x-tx,z-tz)
+  return {az:Math.atan2(x-tx,z-tz),alt:Math.atan2(y-ty,d),r:Math.hypot(y-ty,d),x:tx,y:ty,z:tz,fov}
+}
+let bridgeSpot=0,refSpot=1
+// The seven views follow the order of the photographs. Intrinsics were
+// estimated from shared landmarks, then adjusted for clear sightlines.
+const photoPoses=[
+  [-31.236,3.53,-55.872,1.002,4.621,-2.2,51.287],
+  [-27.81,67.7,149.55,-.14,31.94,-.03,40.73],
+  [19.41,8.74,199.31,-3.94,22.58,.53,16.337],
+  [4.8,27.67,-67,-16,4.06,-3.72,43],
+  [-70.355,36.14,52.871,-15.64,11.461,-11.262,42.384],
+  [23.91,30.411,-49.2,-12.06,4.317,-6.778,54.23],
+  [-50.25,2.015,56.474,-2.077,5.721,.351,35.435]
+]
+function presets(){
+  const p=clamp((1.331-camera.aspect)/.913)
+  const fit=([x,y,z,tx,ty,tz,F],amount=.64)=>{
+    const scale=amount===0?min(1,36/Math.hypot(tx-x,ty-y,tz-z)):1
+    return view(x,y,z,mix(x,tx*(1-p*amount),scale),mix(y,ty,scale),mix(z,tz*(1-p*amount*.61),scale),F*(1+p*.354))
+  }
+  const detail=[
+    [-18.804,6.213,-10.795,-.832,12.27,-2.117,63.582],
+    [-33.561,5.873,-3.74,-49.27,7.899,-.681,42.463],
+    [-31.38,2.572,9.181,-25.561,3.051,-4.71,37.236],
+    [12.41,17.677,17.37,0,17.324,2.119,51.963],
+    [.34,15.44,10.25,-17.02,13.29,204,40.9],
+    [.15,11.167,-17.87,55.11,4.89,-61.831,51.756]
+  ]
+  return [
+    view(-18.692-p*.81,6.818+p*2.298,61.376+p*16.914,-4.988+p*4.769,10.304,0,38.14+p*9.217),
+    fit(detail[bridgeSpot],0),
+    refSpot===7?view(-14,123.18+p*93,.22,-14,0,-.15,45.918+p*18.5):fit(photoPoses[refSpot],refSpot===1?.071:.936)
+  ]
+}
+let current=0,pose,dest,move=null,tour=false,turn=0,isHome=true,dirty=true
+let selected=0, skyTarget=new T.Vector3(1,0,0)
+const touch=matchMedia('(pointer:coarse)').matches
+const gl=renderer.getContext(),maxSide=min(6144,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),renderer.capabilities.maxTextureSize)
+const budget=touch?4480000:8847360
+let ultra=true
+const buttons=[...document.querySelectorAll('[data-view]')]
+function reshape(){
+  const w=innerWidth,h=innerHeight
+  const preferred=ultra?max(2,devicePixelRatio):min(1.25,devicePixelRatio)
+  const ratio=min(preferred,maxSide/max(w,h),Math.sqrt((ultra?budget:2176000)/(w*h)))
+  renderer.setDrawingBufferSize(w,h,ratio)
+  world.resize(canvas.width,canvas.height)
+  el('resolution').title=canvas.width+' × '+canvas.height+'，按 Q 切换画质'
+  if(isHome&&!move){pose=presets()[current];dest={...pose}}
+  dirty=true
+}
+window.addEventListener('resize',reshape)
+const resolution=el('resolution')
+resolution.onclick=()=>{
+  ultra=!ultra
+  resolution.querySelector('.label').textContent=ultra?'超清':'流畅'
+  resolution.querySelector('b').textContent=ultra?'HQ':'SD'
+  resolution.setAttribute('aria-pressed',String(ultra))
+  resolution.title=ultra?'切换为流畅画质（Q）':'切换为超清画质（Q）'
+  resolution.setAttribute('aria-label',resolution.title)
+  reshape()
+  notify((ultra?'超清':'流畅')+' · '+canvas.width+' × '+canvas.height)
+}
+reshape()
+function mark(k){
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
+}
+const details=el('details')
+const spots=[...details.querySelectorAll('button')]
+spots.forEach((b,i)=>b.onclick=()=>select(1,i))
+const locations=el('locations'),refButtons=[...locations.querySelectorAll('button')]
+refButtons.forEach((b,i)=>b.onclick=()=>select(2,i))
+function select(k,spot=k===2?1:0){
+  if(k===1)bridgeSpot=spot
+  document.body.classList.toggle('aerial',k===2&&[1,7].includes(spot))
+  if(k===2){
+    refSpot=spot
+    if(refSpot===0)chooseSky(2)
+    else chooseSky(0)
+    refButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===refSpot)))
+  }
+  details.hidden=k!==1
+  locations.hidden=k!==2
+  spots.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===bridgeSpot)))
+  if(k===3&&tour){stop();return}
+  tour=k===3;current=tour?0:k
+  const to=presets()[current],from={...pose}
+  if(tour){to.az=pose.az;to.r=54+clamp(1-camera.aspect)*16;to.alt=.33;to.x=-5.11;to.y=8.64;to.z=-1.76;to.fov=46+clamp(1-camera.aspect)*8;turn=0}
+  to.az=from.az+Math.atan2(sin(to.az-from.az),cos(to.az-from.az))
+  move={from,to,age:0,sec:1.67};isHome=!tour;mark(k);dirty=true
+}
+function stop(){
+  if(tour||move){dest={...pose};move=null;tour=false}
+  if(isHome||buttons.some(b=>b.getAttribute('aria-pressed')==='true'))mark(-1)
+  isHome=false
+}
+buttons.forEach((b,i)=>b.onclick=()=>select(i))
+function orbit(dx,dy){
+  stop()
+  dest.az-=dx*4.23/innerHeight
+  dest.alt=clamp(dest.alt+dy*2.93/innerHeight,Math.asin(clamp((2.1-dest.y)/dest.r,-.86,.9)),1.568)
+}
+function zoom(k){
+  stop()
+  dest.r=clamp(dest.r*k,current===1?5.41:13.26,226)
+}
+// A temporary telephoto view renders the chosen part of the frustum at
+// full canvas resolution. No bitmap is enlarged and the orbit stays intact.
+let inspecting=false,pressTimer,pressStart
+const focus={x:.5,y:.5}
+function pointAt(e){
+  focus.x=clamp(e.clientX/innerWidth)
+  focus.y=clamp(e.clientY/innerHeight)
+  if(inspecting)dirty=true
+}
+function inspect(active){
+  clearTimeout(pressTimer)
+  if(inspecting===active)return
+  inspecting=active
+  if(!active)camera.clearViewOffset()
+  canvas.classList.toggle('inspecting',active)
+  dirty=true
+}
+function focusLens(){
+  const zoom=2.8,side=1/zoom
+  const crop=v=>clamp(v-side*.5,0,1-side)
+  camera.setViewOffset(camera.aspect,1,camera.aspect*crop(focus.x),crop(focus.y),camera.aspect*side,side)
+}
+window.addEventListener('blur',()=>inspect(false))
+window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='z')inspect(false)})
+const pointers=new Map()
+const distance=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  pointers.set(e.pointerId,e)
+  if(tour)stop()
+  pointAt(e)
+  if(pointers.size>1)inspect(false)
+  else if(e.pointerType==='touch'){
+    pressStart={x:e.clientX,y:e.clientY}
+    pressTimer=setTimeout(()=>inspect(true),455)
+  }
+}
+canvas.onpointermove=e=>{
+  pointAt(e)
+  if(!pointers.has(e.pointerId))return
+  if(inspecting){pointers.set(e.pointerId,e);return}
+  if(pressStart&&Math.hypot(e.clientX-pressStart.x,e.clientY-pressStart.y)>6)clearTimeout(pressTimer)
+  const prev=pointers.get(e.pointerId)
+  if(pointers.size===1)orbit(e.x-prev.x,e.y-prev.y)
+  else if(pointers.size===2){
+    const d=distance()
+    pointers.set(e.pointerId,e)
+    zoom(d/max(1,distance()))
+  }
+  pointers.set(e.pointerId,e)
+}
+canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{
+  pointers.delete(e.pointerId)
+  clearTimeout(pressTimer);pressStart=null
+  if(e.pointerType==='touch')inspect(false)
+}
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*(e.deltaMode===1?.033:.0012),-.41,.41)))}
+canvas.ondblclick=()=>select(0)
+const names=['晴昼','暮色','月夜']
+const icons=['<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',el('daylight').querySelector('svg').innerHTML,'<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15ZM18 3v6m-3-3h6"/>']
+function chooseSky(k){
+  selected=k;skyTarget.set(0,0,0).setComponent(selected,1)
+  const b=el('daylight')
+  b.querySelector('svg').innerHTML=icons[selected]
+  b.querySelector('.label').textContent=names[selected]
+  b.title='切换至'+names[(selected+1)%3]+'（T）'
+  b.setAttribute('aria-label',names[selected]+'，'+b.title)
+}
+chooseSky(0)
+el('daylight').onclick=()=>chooseSky((selected+1)%3)
+let toastTime
+function notify(t){
+  clearTimeout(toastTime)
+  el('toast').textContent=t;el('toast').className='show'
+  toastTime=setTimeout(()=>el('toast').className='',2050)
+}
+const full=el('fullscreen')
+music(el('music'),notify)
+full.onclick=async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  }catch{notify('当前浏览器不支持全屏，可使用 F11')}
+}
+document.onfullscreenchange=()=>{
+  const active=!!document.fullscreenElement
+  full.title=active?'退出全屏（F）':'全屏（F）'
+  full.setAttribute('aria-label',full.title)
+  full.querySelector('path').setAttribute('d',active?'M9 4v5H4M15 4v5h5M4 15h5v5M20 15h-5v5':'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5')
+}
+let elapsed=0
+el('still').onclick=()=>{
+  const w=canvas.width,h=canvas.height
+  const up=max(1,min(min(3840,maxSide)/max(w,h),Math.sqrt((touch?5700000:9437184)/(w*h))))
+  const a=document.createElement('a')
+  try{
+    if(up>1.001){
+      renderer.setDrawingBufferSize(Math.round(w*up),Math.round(h*up),1)
+      world.resize(canvas.width,canvas.height)
+    }
+    world.draw(elapsed)
+    a.href=canvas.toDataURL('image/png')
+    a.download='甲秀楼·'+names[selected]+'-'+Date.now()+'.png'
+    document.body.append(a);a.click();a.remove()
+    notify('照片已保存 · '+canvas.width+' × '+canvas.height)
+  }catch{notify('保存失败，请重试')}
+  finally{if(up>1.001)reshape()}
+}
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return
+  const k=e.key.toLowerCase()
+  if(k==='1'||k==='4')select(+k-1)
+  if(k==='2')select(1,details.hidden?0:(bridgeSpot+1)%spots.length)
+  if(k==='3')select(2,locations.hidden?1:(refSpot+1)%photoPoses.length)
+  if(k==='6')select(1,4)
+  if(k==='7')select(1,5)
+  if(k==='9')select(2,7)
+  if(k==='escape'){inspect(false);details.hidden=true;locations.hidden=true}
+  if(k==='z'&&!e.repeat)inspect(true)
+  if(k==='arrowright'||k==='arrowleft')orbit(k==='arrowright'?22:-22,0)
+  if(k==='arrowup'||k==='arrowdown')orbit(0,k==='arrowup'?20:-20)
+  if(k==='+'||k==='=')zoom(.9)
+  if(k==='-')zoom(1.1)
+  if(k==='t')el('daylight').click()
+  if(k==='q'&&!e.repeat)resolution.click()
+  if(k==='m')el('music').click()
+  if(k==='f')full.click()
+  if(k==='p')el('still').click()
+  if(k==='h'){
+    el('ui').hidden=!el('ui').hidden;el('shade').hidden=el('ui').hidden
+  }
+})
+function cameraFloor(cx,cz){
+  const ease=v=>clamp(v)**2*(3-2*clamp(v))
+  const normal=riverDistance(cx,cz)
+  const bank=19.274*ease((normal+2.9)/12.766)+22.116*ease((normal-9.866)/17.242)+65.488*ease((normal-52)/44.511)
+  const onBridge=ease((4.81-abs(cz-axis(cx)))/1.56)*ease((29-cx)/3.47)*ease((cx+74)/6.29)
+  const nearTing=ease((6.242-Math.hypot(cx-tingX,cz-axis(tingX)))/1.878)
+  const nearTower=26.656*ease((11.774-Math.hypot(cx,cz))/3.871)
+  const platform=12.384*ease((9.242-abs(cx))/2.151)*ease((12.733-abs(cz+10.951))/3.149)
+  return max(1.923,bank,1.838+(4.112+bridgeRise(cx))*onBridge,13.41*nearTing,nearTower,platform)
+}
+function updateCamera(dt){
+  if(move){
+    move.age+=dt
+    const a=min(move.age/move.sec,1),v=a*a*(3-2*a)
+    for(const k in pose)pose[k]=mix(move.from[k],move.to[k],v)
+    pose.alt+=.165*sin(v*PI)*clamp((1.57-pose.alt)/.36)
+    if(a>=1){dest={...pose};move=null}
+    dirty=true
+  }else if(tour){
+    turn+=dt;pose.az+=dt*.083;pose.alt=.33+.219*sin(turn*.174)+.16*(1-cos(turn*.107))
+    dirty=true
+  }else{
+    for(const k in pose){
+      if(absDiff(pose[k],dest[k])>1e-5){
+        pose[k]=mix(pose[k],dest[k],1-Math.exp(-dt*13));dirty=true
+      }
+    }
+  }
+  const {az,alt,r,x,y,z,fov}=pose
+  const dist=r*cos(alt),cx=x+sin(az)*dist,cz=z+cos(az)*dist
+  const natural=y+sin(alt)*r
+  const floor=cameraFloor(cx,cz)
+  const safety=move?Math.min(1,Math.sin(PI*move.age/move.sec)*4):1
+  const height=isHome&&!move?natural:mix(natural,max(natural,floor),clamp(safety))
+  camera.position.set(cx,max(1.05,height),cz)
+  aim.set(x,y,z);camera.lookAt(aim)
+  camera.fov=fov
+  if(inspecting)focusLens()
+  else camera.updateProjectionMatrix()
+}
+const absDiff=(a,b)=>Math.abs(a-b)
+let prev=0,frame=0
+function step(now){
+  const dt=prev?min(.058,(now-prev)*.001):0;prev=now
+  elapsed+=dt
+  boat(elapsed);birds(elapsed)
+  if(phase.distanceTo(skyTarget)>.001){
+    phase.lerp(skyTarget,1-Math.exp(-dt*4.3));dirty=true
+  }else phase.copy(skyTarget)
+  updateCamera(dt)
+  renderer.info.reset()
+  world.draw(elapsed,dirty||frame%3===0,dirty,true)
+  if(frame===0){el('loader').hidden=true;document.body.classList.add('ready')}
+  dirty=false;frame++
+  requestAnimationFrame(step)
+}
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('显卡连接暂时中断，正在等待恢复…')})
+canvas.addEventListener('webglcontextrestored',()=>location.reload())
+requestAnimationFrame(step)
+}

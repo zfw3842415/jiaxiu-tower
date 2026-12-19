@@ -1,0 +1,15 @@
+/node_modules/
+/qa/*
+!/qa/*.mjs
+!/qa/*.py
+!/qa/guiyang.osm.json
+/*.jpg
+/*.png
+/*.mp4
+/*.zip
+*.log
+__pycache__/
+.env
+.env.*
+.DS_Store
+Thumbs.db
