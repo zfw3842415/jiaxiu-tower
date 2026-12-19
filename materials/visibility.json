@@ -56,33 +56,33 @@
     }
   },
   "size": 2048,
-  "rays": 36,
-  "rmse": 0.003612,
+  "rays": 54,
+  "rmse": 0.003451,
   "statistics": {
     "blender": "4.0.2",
     "tower": {
-      "sampled": 2009214,
-      "mean": 0.804563,
-      "minimum": 0.000921,
+      "sampled": 2006474,
+      "mean": 0.804251,
+      "minimum": 0.001022,
       "maximum": 1.0,
-      "triangles": 647298
+      "triangles": 667330
     },
     "gate": {
-      "sampled": 982510,
-      "mean": 0.916695,
-      "minimum": 0.002548,
+      "sampled": 982963,
+      "mean": 0.916863,
+      "minimum": 0.002773,
       "maximum": 1.0,
-      "triangles": 191848
+      "triangles": 264920
     },
     "pavilion": {
-      "sampled": 320939,
-      "mean": 0.885156,
-      "minimum": 0.001162,
+      "sampled": 320810,
+      "mean": 0.885351,
+      "minimum": 0.001249,
       "maximum": 1.0,
-      "triangles": 170859
+      "triangles": 172035
     }
   },
   "sha256": {
-    "visibility.webp": "bc1f2ce0c63b582372f600ce44f10e4ffec1bceb50ef1da1001cc5c6cdd4ff78"
+    "visibility.webp": "e175afbbc87a4825c28a98f54b17c0be1c821615cea7794817ff6227308aaa86"
   }
 }
