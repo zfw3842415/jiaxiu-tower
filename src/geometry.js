@@ -1,13 +1,10 @@
+import {mix,rng} from './random.js'
 import * as T from 'three'
 
 export const PI = Math.PI, TAU = PI*2
 export const {sin,cos,sqrt,abs,pow,max,min,exp} = Math
 export const clamp = (x,a=0,b=1)=>max(a,min(b,x))
-export const mix = (a,b,k)=>a+(b-a)*k
-export function rng(seed){
-  let v=seed|0
-  return (a=0,b=1)=>{v=(Math.imul(v,1664525)+1013904223)>>>0; return mix(a,b,v/4294967296)}
-}
+export {mix,rng}
 export const rand=rng(1598)
 export const pick=arr=>arr[Math.floor(rand(0,arr.length))]
 export function rgb(value){

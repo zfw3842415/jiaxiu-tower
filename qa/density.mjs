@@ -24,7 +24,7 @@ try{
     })
     await p.goto(url)
     assert.equal(await p.getAttribute('body','data-device'),mobile?'phone':'desktop')
-    assert.equal(await p.locator('button .caption').count(),21)
+    assert.equal(await p.locator('button .caption').count(),26)
     assert(await p.locator('.caption').evaluateAll(nodes=>nodes.every(n=>
       getComputedStyle(n,'::before').maskImage.startsWith('url("data:image/png'))))
     const initial=await p.evaluate(()=>Array.from(document.querySelectorAll('h1 img,#loader img'),i=>

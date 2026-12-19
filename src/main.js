@@ -13,6 +13,7 @@ import {city} from './city.js'
 import {music} from './music.js'
 import {ferry,floatingLeaves,swallows} from './river.js'
 import {traffic} from './traffic.js'
+import {facadeTexture} from './facades.js'
 
 const el=id=>document.getElementById(id)
 const canvas=el('view')
@@ -23,15 +24,17 @@ function fail(msg){
 }
 requestAnimationFrame(async()=>{
   try{await prepareLettering()}catch(error){console.warn('Using system lettering',error)}
-  try{init()}catch(e){
+  try{await init()}catch(e){
     console.error(e)
     fail('场景未能初始化，请使用支持 WebGL 2 的新版浏览器并开启硬件加速。')
   }
 })
-function init(){
+async function init(){
+let dirty=true
+const atlas=facadeTexture()
 const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
 renderer.info.autoReset=false
-const world=makeWorld(renderer), {camera,scene,uni,phase,solid}=world
+const world=makeWorld(renderer,()=>{dirty=true}), {camera,scene,uni,phase,solid}=world
 const sets=[]
 // Capacity estimates avoid expanding and recopying millions of vertices.
 function collect(name,build,cell,vertices,indices){
@@ -54,6 +57,7 @@ const district=buildings.mesh(solid)
 district.name='南明河街区'
 sets.push(...tiles(district,117))
 world.bake(sets)
+uni.atlas.value=await atlas
 foliage(world)
 woodland(world)
 const mountains=new Batch(phone?39000:70100,phone?212000:381000)
@@ -102,35 +106,55 @@ function presets(){
     refSpot===7?view(-14,123.18+p*93,.22,-14,0,-.15,45.918+p*18.5):fit(photoPoses[refSpot],refSpot===1?.071:.936)
   ]
 }
-let current=0,pose,dest,move=null,tour=false,turn=0,isHome=true,dirty=true
+let current=0,pose,dest,move=null,tour=false,turn=0,isHome=true
 let selected=0, skyTarget=new T.Vector3(1,0,0)
 const touch=device!=='desktop'
 const gl=renderer.getContext(),maxSide=min(6144,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),renderer.capabilities.maxTextureSize)
-const budget=touch?4480000:8847360
-let ultra=true
+const resolution=el('resolution'),qualityPanel=el('quality')
+const modes=['流畅','高清','超清','极致'],codes=['SD','HD','HQ','U+']
+const options=[...qualityPanel.querySelectorAll('button')]
+const memory=navigator.deviceMemory||8,threads=navigator.hardwareConcurrency||8
+const normal=memory<=2||threads<=2||maxSide<2048?0:memory<=4&&touch||threads<=4||maxSide<4096?1:2
+let automatic=true,quality=normal
+function showQuality(on){
+  qualityPanel.hidden=!on
+  resolution.setAttribute('aria-expanded',String(on))
+}
+resolution.onclick=()=>showQuality(qualityPanel.hidden)
+window.addEventListener('pointerdown',e=>{
+  if(!resolution.contains(e.target)&&!qualityPanel.contains(e.target))showQuality(false)
+})
+qualityPanel.addEventListener('focusout',e=>{
+  if(!qualityPanel.contains(e.relatedTarget)&&e.relatedTarget!==resolution)showQuality(false)
+})
+function chooseQuality(k){
+  automatic=k<0
+  showQuality(false)
+  reshape(automatic?normal:k)
+  world.refine(quality)
+  notify((automatic?'自动 · ':'')+modes[quality]+' · '+canvas.width+' × '+canvas.height)
+}
+options.forEach((button,i)=>button.onclick=()=>chooseQuality(i-1))
 const buttons=[...document.querySelectorAll('[data-view]')]
-function reshape(){
+function reshape(next=quality){
+  quality=next
+  uni.quality.value=quality
   const w=innerWidth,h=innerHeight
-  const preferred=ultra?max(2,devicePixelRatio):min(1.25,devicePixelRatio)
-  const ratio=min(preferred,maxSide/max(w,h),Math.sqrt((ultra?budget:2176000)/(w*h)))
+  const budget=(touch?[1440000,2840000,4480000,5200000]:[2176000,4300000,8847360,10500000])[quality]
+  const preferred=[min(1.25,devicePixelRatio),min(2,max(1.42,devicePixelRatio)),max(2,devicePixelRatio),max(2.48,devicePixelRatio)][quality]
+  const ratio=min(preferred,maxSide/max(w,h),Math.sqrt(budget/(w*h)))
   renderer.setDrawingBufferSize(w,h,ratio)
   world.resize(canvas.width,canvas.height)
-  el('resolution').title=canvas.width+' × '+canvas.height+'，按 Q 切换画质'
+  caption(resolution.querySelector('.label'),modes[quality])
+  resolution.querySelector('b').textContent=codes[quality]
+  resolution.title=(automatic?'自动 · ':'')+modes[quality]+' · '+canvas.width+' × '+canvas.height+'，选择画质（Q）'
+  resolution.setAttribute('aria-label',resolution.title)
+  document.body.dataset.quality=quality
+  options.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===(automatic?0:quality+1))))
   if(isHome&&!move){pose=presets()[current];dest={...pose}}
   dirty=true
 }
-window.addEventListener('resize',reshape)
-const resolution=el('resolution')
-resolution.onclick=()=>{
-  ultra=!ultra
-  caption(resolution.querySelector('.label'),ultra?'超清':'流畅')
-  resolution.querySelector('b').textContent=ultra?'HQ':'SD'
-  resolution.setAttribute('aria-pressed',String(ultra))
-  resolution.title=ultra?'切换为流畅画质（Q）':'切换为超清画质（Q）'
-  resolution.setAttribute('aria-label',resolution.title)
-  reshape()
-  notify((ultra?'超清':'流畅')+' · '+canvas.width+' × '+canvas.height)
-}
+window.addEventListener('resize',()=>reshape())
 reshape()
 function mark(k){
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
@@ -299,14 +323,14 @@ window.addEventListener('keydown',e=>{
   if(k==='6')select(1,4)
   if(k==='7')select(1,5)
   if(k==='9')select(2,7)
-  if(k==='escape'){inspect(false);details.hidden=true;locations.hidden=true}
+  if(k==='escape'){showQuality(false);inspect(false);details.hidden=true;locations.hidden=true}
   if(k==='z'&&!e.repeat)inspect(true)
   if(k==='arrowright'||k==='arrowleft')orbit(k==='arrowright'?22:-22,0)
   if(k==='arrowup'||k==='arrowdown')orbit(0,k==='arrowup'?20:-20)
   if(k==='+'||k==='=')zoom(.9)
   if(k==='-')zoom(1.1)
   if(k==='t')el('daylight').click()
-  if(k==='q'&&!e.repeat)resolution.click()
+  if(k==='q'&&!e.repeat)chooseQuality(quality===0?2:0)
   if(k==='m')el('music').click()
   if(k==='f')full.click()
   if(k==='p')el('still').click()
@@ -355,18 +379,37 @@ function updateCamera(dt){
   else camera.updateProjectionMatrix()
 }
 const absDiff=(a,b)=>Math.abs(a-b)
-let prev=0,frame=0
+// Reduce cost only during sustained, slow camera movement. Restore still
+// detail after the gesture settles. Manual selections stay fixed.
+let prev=0,frame=0,slow=0,rest=0
+function adapt(now){
+  if(!automatic||document.hidden){slow=rest=0;return}
+  if(dirty&&!inspecting){
+    rest=0
+    slow=now-prev>39?slow+1:Math.max(0,slow-2)
+    if(slow>=23&&quality>0){slow=0;reshape(quality-1)}
+  }else{
+    slow=0
+    if(!rest)rest=now
+    if(quality<normal&&now-rest>650)reshape(normal)
+  }
+}
 function step(now){
-  const dt=prev?min(.058,(now-prev)*.001):0;prev=now
+  const dt=prev?min(.058,(now-prev)*.001):0
   elapsed+=dt
   boat(elapsed);birds(elapsed);drive(elapsed)
   if(phase.distanceTo(skyTarget)>.001){
     phase.lerp(skyTarget,1-Math.exp(-dt*4.3));dirty=true
   }else phase.copy(skyTarget)
   updateCamera(dt)
+  adapt(now);prev=now
   renderer.info.reset()
   world.draw(elapsed,dirty||frame%3===0,dirty,true)
-  if(frame===0){el('loader').hidden=true;document.body.classList.add('ready')}
+  if(frame===0){
+    el('loader').hidden=true
+    document.body.classList.add('ready')
+    requestAnimationFrame(()=>world.refine(uni.quality.value))
+  }
   dirty=false;frame++
   requestAnimationFrame(step)
 }

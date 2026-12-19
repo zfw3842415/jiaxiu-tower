@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#162537">
 <title>甲秀楼 · 贵阳南明河</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238d3327'/%3E%3Cpath stroke='%23ffe1a6' stroke-width='2' fill='none' d='M5 13Q16 13 16 4Q16 13 27 13ZM9 13V21M16 13V21M23 13V21M4 20Q16 25 28 20M6 26H26'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark;--ink:#162235a6;--rim:#ffedc14d;--gold:#ffdf9e;--pad:clamp(22px,3.25vw,68px)}
 *{box-sizing:border-box}
@@ -107,7 +108,14 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
   #tips{display:none}
 }
 #resolution b{font:bold 11px/15px Arial, sans-serif;letter-spacing:.02em;border:1.3px solid currentColor;border-radius:3px;min-width:23px;text-align:center}
-#resolution[aria-pressed=true]{color:#ffedc3}
+#resolution{color:#ffedc3}
+#quality{position:absolute;top:calc(100% + 10px);right:0;display:flex;gap:2px;padding:4px;border-radius:23px;pointer-events:auto;max-width:calc(100vw - 32px);background-color:#122338e6}
+#quality button{height:36px;min-width:0;width:min(56px,16.5vw);border-radius:20px;padding:0}
+#quality button[aria-pressed=true]{color:#372412;background:linear-gradient(110deg,#ffe4ae,#e1b979)}
+#quality .caption{font-size:17px}
+.tools{z-index:2}
+@media(max-width:790px){#quality{top:calc(100% + 23px)}}
+@media(max-height:520px){#quality{top:calc(100% + 6px)}}
 @media(max-width:620px){nav button{width:22vw}}
 @media(max-width:380px){.tools{gap:4px}.tools button,.tools .solo{width:32px;height:34px}h1{font-size:37px}}
 @media(max-width:340px){h1{font-size:34px}.en{letter-spacing:.12em}}
@@ -153,7 +161,10 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
 <div id="ui">
 <header><h1><img src="./title.png" alt="甲秀楼" width="900" height="300" decoding="sync"><span class="seal"><img src="./seal.png" alt="贵阳" width="100" height="216" decoding="sync"></span></h1><div class="en">JIAXIU TOWER</div></header>
 <div class="tools">
-<button id="resolution" class="glass" title="切换为流畅画质（Q）" aria-label="切换为流畅画质（Q）" aria-pressed="true"><b>HQ</b><span class="label">超清</span></button>
+<button id="resolution" class="glass" title="选择画质" aria-label="选择画质" aria-expanded="false" aria-controls="quality"><b>HQ</b><span class="label">超清</span></button>
+<div id="quality" class="glass" role="group" aria-label="画质" hidden>
+<button>自动</button><button>流畅</button><button>高清</button><button>超清</button><button>极致</button>
+</div>
 <button id="daylight" class="glass" title="切换时辰（T）" aria-label="切换时辰"><svg viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 2v4M3 7l2.5 2.5M21 7l-2.5 2.5"/></svg><span class="label">暮色</span></button>
 <button id="music" class="glass" aria-pressed="false" title="播放古风音乐（M）" aria-label="播放古风音乐"><svg class="mute" viewBox="0 0 24 24"><path d="M8 17V5l12-2v12M8 9l12-2"/><ellipse cx="5" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/></svg><span class="sound"><i></i><i></i><i></i><i></i><i></i></span><span class="label">古风音乐</span></button>
 <button class="glass solo" id="fullscreen" title="全屏（F）" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5"/></svg></button>

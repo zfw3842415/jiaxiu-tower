@@ -1,14 +1,18 @@
 """Pack the offline entry point and its exact project sources, without renders."""
 from pathlib import Path
+from subprocess import run
 from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parent.parent
 target = root / '甲秀楼-Threejs源码.zip'
+for args in ([], ['--offline']):
+    run(['node', 'build.mjs', *args], cwd=root, check=True)
 base = ['.gitignore', '.gitattributes', '.nojekyll', 'README.md', 'SOURCES.md', 'index.html', 'package.json',
         'package-lock.json', 'build.mjs', 'qa/guiyang.osm.json',
-        'qa/survey.py', 'qa/release.py']
+        'qa/survey.py', 'qa/release.py', '甲秀楼-离线超清.html', '.github/workflows/materials.yml']
 files = {name: root / name for name in base}
-for glob in ('src/*.js', 'src/index.html', 'src/*.png', 'qa/*.mjs'):
+for glob in ('src/*.js', 'src/index.html', 'src/*.png', 'qa/*.mjs',
+             'tools/*.py', 'materials/*.blend', 'materials/*.webp', 'materials/*.json'):
     for path in sorted(root.glob(glob)):
         files[path.relative_to(root).as_posix()] = path
 license_path = root / 'node_modules' / 'three' / 'LICENSE'

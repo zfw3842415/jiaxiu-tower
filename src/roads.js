@@ -69,7 +69,16 @@ export function streets(b){
   for(let i=1;i<road.length;i++){
     const a=road[i-1],c=road[i]
     function ribbon(left,right,h,col,top=h){
-      b.quad(a.offset(left(a),h),c.offset(left(c),h),c.offset(right(c),top),a.offset(right(a),top),col)
+      const points=[a.offset(left(a),h),c.offset(left(c),h),c.offset(right(c),top),a.offset(right(a),top)]
+      if(col===asphalt||col===stone){
+        // Store chainage and offsets in metres so wear tracks and paving
+        // turn with the street and stay continuous across mesh boundaries.
+        const j=b.count
+        for(const [i,k,d] of [[0,a,left(a)],[1,c,left(c)],[2,c,right(c)],[3,a,right(a)]]){
+          b.vertex(points[i],[k.dist,d,k.width],col===asphalt?14:15)
+        }
+        b.indices(j,j+1,j+2,j,j+2,j+3)
+      }else b.quad(...points,col,col===paint||col===yellow?16:0)
     }
     ribbon(k=>-k.width,k=>k.width,0,asphalt)
     for(const s of [-1,1]){
@@ -83,6 +92,20 @@ export function streets(b){
       ribbon(k=>edge(k),k=>edge(k,1.42),.134,stone)
       ribbon(k=>edge(k),k=>edge(k),.134,0x989183,-.12)
       ribbon(k=>edge(k,1.42),k=>edge(k,1.42),.134,0x797775,-.36)
+      if(Math.floor(a.dist/28)!==Math.floor(c.dist/28)&&!c.turn){
+        const [x,y,z]=c.offset(edge(c,.37),.134)
+        b.at(x,y,z,-Math.atan2(c.t.z,c.t.x),1,()=>{
+          const iron=0x414e53
+          b.rod([0,0,0],[0,.68,0],.164,.118,iron,8)
+          b.rod([0,.68,0],[0,6.57,0],.085,.054,iron,7)
+          b.rod([0,.51,0],[0,.58,0],.136,.132,0xe5be62,8)
+          b.beam([0,6.16,0],[0,6.77,-s*1.34],.09,.095,iron)
+          b.beam([0,6.55,0],[0,6.77,-s*1.34],.074,.07,iron)
+          b.box(0,6.77,-s*1.52,.312,.114,.748,iron)
+          b.box(0,6.705,-s*1.52,.255,.054,.658,0xffedcc,1)
+          b.glow(0,6.65,-s*1.52,1.42,0xffdda2)
+        })
+      }
       if(a.p.y>5||c.p.y>5){
         const wall=k=>{const v=k.offset(edge(k,1.42));v[1]=3.91;return v}
         if(a.p.x< -61||a.p.x>24)b.quad(a.offset(edge(a,1.42)),c.offset(edge(c,1.42)),wall(c),wall(a),0x88827a,12)
@@ -106,8 +129,8 @@ export function streets(b){
   }
   const {p,t}=crossing
   b.at(p.x,p.y,p.z,-Math.atan2(t.z,t.x),1,()=>{
-    for(let j=-6;j<=6;j++)b.box(0,.034,j*.78,4.43,.014,.357,paint)
-    for(const s of [-1,1])b.box(-s*3.36,.034,s*2.85,.255,.014,5.14,paint)
+    for(let j=-6;j<=6;j++)b.box(0,.034,j*.78,4.43,.014,.357,paint,16)
+    for(const s of [-1,1])b.box(-s*3.36,.034,s*2.85,.255,.014,5.14,paint,16)
   })
 }
 

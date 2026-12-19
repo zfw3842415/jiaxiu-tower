@@ -33,6 +33,7 @@ try{
  assert.deepEqual(await dims(),[1440,900])
  assert.equal(await p.locator('#resolution .label').textContent(),'流畅')
  await p.locator('#resolution').click()
+ await p.locator('#quality button').getByText('超清',{exact:true}).click()
  assert.deepEqual(await dims(),[2880,1800])
  const screenA=await p.screenshot({path:'qa/'+channel+'-home.png'})
  await p.waitForTimeout(700)

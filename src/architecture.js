@@ -76,7 +76,14 @@ export function roof(b,y,outer,inner,rise,lift,{top=false,simple=false,lights=tr
     }
     rim(-.27,.006,0x3a272a)
     rim(-.284,-.21,cinnabar,0,.02)
-    rim(-.22,-.175,lights?0xffb44e:bronze,lights?1:0,.035)
+    rim(-.222,-.168,lights?0xffcc83:bronze,lights?1:0,.035)
+    if(lights&&!simple){
+      // A row of small lamps follows the fascia, including the curved ends.
+      for(let j=0;j<cols;j++){
+        const p=pt((j+.5)*2/cols-1,0,-.194,.082)
+        b.glow(...p,.53,0xff942e)
+      }
+    }
     rim(-.17,-.071,teal,0,.022)
     rim(-.073,.005,0xab803d,0,.055)
     if(!simple){
@@ -136,7 +143,7 @@ export function roof(b,y,outer,inner,rise,lift,{top=false,simple=false,lights=tr
     if(simple)b.line(curve,.108,jade,8)
     else{
       sweep(b,curve,.147,jade,11,10,44)
-      sweep(b,curve.map(([x,h,z])=>[x,h+.117,z]),.046,bronze,lights?1:0,7,45)
+      sweep(b,curve.map(([x,h,z])=>[x,h+.127,z]),.043,lights?0xffcb81:bronze,lights?1:0,7,45)
       sweep(b,curve.map(([x,h,z])=>[x,h-.113,z]),.049,teal,0,6,45)
       for(const d of [-1,1]){
         sweep(b,curve.map(([x,h,z])=>[x+d*.093,h+.045,z-d*.093]),.024,bronze,0,5,44)

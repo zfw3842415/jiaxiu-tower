@@ -1,5 +1,5 @@
 import {build} from 'esbuild'
-import {pageTemplate} from '../src/template.js'
+import {pageTemplate,mapPaths} from '../src/template.js'
 import {readFile,writeFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import {pathToFileURL} from 'url'
@@ -34,12 +34,13 @@ export async function studio(width=1280,height=720){
       return [camera.position.toArray(),info.triangles,info.calls,uni.reproject.value]
     }
     window.shot=shot
+    window.prepareArt=()=>{world.refine(3);uni.cloudMix.value=1}
     window.stage=scene
     window.views=photoPoses
     window.getAudio=score
   `
   code="import {cameraPath} from '../qa/sequence.mjs'\nimport {score} from './music.js'\n"+code.slice(0,last)+instrument+code.slice(last+'requestAnimationFrame(step)'.length)
-  const result=await build({loader:{'.png':'dataurl'},stdin:{contents:code,resolveDir:resolve('src')},bundle:true,minify:true,write:false,format:'iife'})
+  const result=await build({define:await mapPaths(true),loader:{'.png':'dataurl','.webp':'dataurl'},stdin:{contents:code,resolveDir:resolve('src')},bundle:true,minify:true,write:false,format:'iife'})
   const html=(await pageTemplate()).replace('<!-- bundle -->',()=>'<script>'+result.outputFiles[0].text+'</script>')
   const path=resolve('qa/studio.html')
   await writeFile(path,html)
@@ -49,5 +50,7 @@ export async function studio(width=1280,height=720){
   page.on('pageerror',e=>console.error(e.stack))
   await page.goto(pathToFileURL(path).href)
   await page.waitForFunction(()=>typeof shot==='function')
+  await page.evaluate(()=>window.prepareArt())
+  await page.waitForSelector('body[data-maps=full][data-sky=volume]')
   return {page,browser}
 }

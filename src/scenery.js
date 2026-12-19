@@ -131,7 +131,7 @@ function fern(b,x,y,z,s){
     }
   }
 }
-const greens=[0x47672a,0x749636,0x2f5827,0x487326,0x719430,0x87a834]
+const greens=[0x415f33,0x758e45,0x2c5531,0x476934,0x6e883c,0x8b9d46]
 const reds=[0xbc4830,0xd0712f,0x902b23,0xa93620,0xcd5531]
 function bush(b,x,y,z,r,c,count=1){
   for(let i=0;i<count;i++){
@@ -142,7 +142,7 @@ function bush(b,x,y,z,r,c,count=1){
     b.grid(6,4,(u,v)=>{
       const a=u*TAU,l=(v-.5)*PI,k=cos(l)
       const bulge=1+.173*sin(3*a+phase)*k+.138*cos(a*2+phase+l*9)*k
-      return [px+w*k*bulge*cos(a),py+H*bulge*sin(l),pz+w*k*bulge*sin(a)]
+      return [px+w*k*bulge*cos(a)*.83,py+H*bulge*sin(l)*.84,pz+w*k*bulge*sin(a)*.83]
     },(u,v)=>tint(color,rand(.557,1.181)*(.26+.927*v)),3)
     for(let j=0;j<29;j++){
       const k=rand(0,TAU),l=rand(-.4,1.46)
@@ -150,7 +150,7 @@ function bush(b,x,y,z,r,c,count=1){
       const m=rand(.08,.31)*w,q=m*rand(.52,1.01)
       const tone=tint(color,rand(.73,1.27)*(.83+.26*sin(l)))
       if(j%2===0&&r>.43){
-        leaves.push([...b.xyz(X,Y,Z),Math.min(1.683,w*b.base[5]*.675),...tone])
+        leaves.push([...b.xyz(X,Y,Z),Math.min(1.823,w*b.base[5]*.798),...tone])
       }else if(r<.43){
         b.tri([X-m,Y-q,Z],[X+m,Y-q*.26,Z+q],[X-m*.36,Y+q,Z+q],tone,3)
       }
@@ -288,16 +288,19 @@ export function foliage(world){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=160
   const ctx=canvas.getContext('2d'),r=rng(388)
-  for(let i=0;i<97;i++){
-    const a=r(0,TAU),d=r(2,61)
+  for(let i=0;i<184;i++){
+    const a=r(0,TAU),d=r(1,66)
     const x=80+cos(a)*d,y=80+sin(a)*d
-    const l=r(6,21),fade=r(.42,.92)
+    const l=r(4,15.7),fade=r(.36,.92)
     ctx.save()
     ctx.translate(x,y);ctx.rotate(a+r(-.76,.76))
     ctx.fillStyle='rgb('+[1,1,1].map(()=>Math.floor(fade*255)).join(',')+')'
     ctx.beginPath();ctx.moveTo(-l*.481,0)
     ctx.quadraticCurveTo(l*.11,-l*.55,l,0);ctx.quadraticCurveTo(l*.154,l*.682,-l*.481,0)
     ctx.fill()
+    ctx.strokeStyle='rgba(244,248,205,.47)'
+    ctx.lineWidth=.68
+    ctx.beginPath();ctx.moveTo(-l*.43,0);ctx.lineTo(l*.82,0);ctx.stroke()
     ctx.restore()
   }
   const tex=new T.CanvasTexture(canvas)
@@ -322,7 +325,8 @@ export function foliage(world){
         pos.xy+=q*spray.w;
         float fog=max(length(at.xz)*.5,length(cameraPosition-at)-21.);
         fogV=.83*(1.-exp(-pow(max(fog-14.,0.)*.00149,1.18)));
-        colorV=tint*(vec3(.94,.93,.877)*phase.x+vec3(.876,.657,.552)*phase.y+vec3(.316,.396,.576)*phase.z)*(.896+.317*q.y);
+        float sun=.68+.32*smoothstep(5.,16.,at.y);
+        colorV=tint*(vec3(.91,.972,.979)*phase.x+vec3(.876,.657,.552)*phase.y+vec3(.316,.396,.576)*phase.z)*(.95+.29*q.y)*sun;
         gl_Position=projectionMatrix*pos;
       }`,
     fragmentShader:`varying vec2 uvV;varying vec3 colorV;varying float fogV;
