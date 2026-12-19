@@ -37,7 +37,7 @@ export async function studio(width=1280,height=720){
     window.getAudio=score
   `
   code="import {cameraPath} from '../qa/sequence.mjs'\nimport {score} from './music.js'\n"+code.slice(0,last)+instrument+code.slice(last+'requestAnimationFrame(step)'.length)
-  const result=await build({stdin:{contents:code,resolveDir:resolve('src')},bundle:true,minify:true,write:false,format:'iife'})
+  const result=await build({loader:{'.png':'dataurl'},stdin:{contents:code,resolveDir:resolve('src')},bundle:true,minify:true,write:false,format:'iife'})
   const html=(await readFile('src/index.html','utf8')).replace('<!-- bundle -->',()=>'<script>'+result.outputFiles[0].text+'</script>')
   const path=resolve('qa/studio.html')
   await writeFile(path,html)

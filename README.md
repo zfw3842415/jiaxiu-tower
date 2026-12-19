@@ -66,6 +66,7 @@ GitHub Pages 从 `main` 分支根目录发布。修改 `src` 后，请先运行 
 | src/layout.js、src/riverfront.js | 河道、道路、翠微园、南明桥、堰坝 |
 | src/city.js、src/facades.js、src/rooftops.js | 远近楼群、玻璃和窗格、住宅加建 |
 | src/architecture.js、src/masonry.js、src/roofcraft.js、src/painting.js | 甲秀楼、浮玉桥、涵碧亭、牌坊和石砌 |
+| src/lettering.png、src/inscriptions.js、src/lettering.js | 标题、印章、牌匾和楹联的内嵌题字与排版 |
 | src/geometry.js、src/atelier.js | 分块网格、轮廓和曲面 |
 | src/world.js、src/resolve.js | 光照、倒影、天空、抗锯齿和锐度 |
 | src/scenery.js、src/woodland.js | 山坡、乔木、垂柳、藤蔓与岸边植被 |
@@ -73,6 +74,8 @@ GitHub Pages 从 `main` 分支根目录发布。修改 `src` 后，请先运行 
 | src/music.js | 乐谱、音色和循环播放 |
 
 ## 验证与导出
+
+普通构建直接使用已绘制的题字图，手机和电脑无需安装书法字体。只有重新制作题字图时，才需要在装有华文行楷与楷体的电脑上用 Node.js 22 运行 `node qa/lettering.mjs`，然后重新构建。
 
 ```sh
 npm test

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {deck,bridgeZ,supports,axis,bridgeRise,heading,tingX,riverLeft,riverRight} from './layout.js'
 import {archStone,revetment,paving,pierNose,parapet,postHead} from './masonry.js'
 import {paintedPanel} from './painting.js'
+import {paintLettering} from './lettering.js'
 import {sweep} from './atelier.js'
 import {ridgeRosette,eavesCorner,crown} from './roofcraft.js'
 import {PI,TAU,cos,sin,mix,abs,clamp,pow,max,min,rand,pick,tint,blend} from './geometry.js'
@@ -361,7 +362,9 @@ export function buildSigns(b,uni){
         c.fillStyle=gradient;c.font= 'bold '+(vertical?121:277)+'px STXingkai,"华文行楷",KaiTi,STKaiti,serif'
         c.textAlign='center';c.textBaseline='middle'
         c.shadowColor='#63380f';c.shadowOffsetY=6;c.shadowBlur=2
-        ;[...text].forEach((ch,i)=>c.fillText(ch,vertical?cn.width/2:step*(i+.5),vertical?step*(i+.5):cn.height*.552,vertical?125:288))
+        if(!paintLettering(c,text,gradient)){
+          Array.from(text).forEach((ch,i)=>c.fillText(ch,vertical?cn.width/2:step*(i+.5),vertical?step*(i+.5):cn.height*.552,vertical?125:288))
+        }
       }
       const tex=new T.CanvasTexture(cn);tex.anisotropy=8
       const mat=new T.ShaderMaterial({

@@ -8,7 +8,7 @@ base = ['.gitignore', '.gitattributes', '.nojekyll', 'README.md', 'SOURCES.md', 
         'package-lock.json', 'build.mjs', 'qa/guiyang.osm.json',
         'qa/survey.py', 'qa/release.py']
 files = {name: root / name for name in base}
-for glob in ('src/*.js', 'src/index.html', 'qa/*.mjs'):
+for glob in ('src/*.js', 'src/index.html', 'src/lettering.png', 'qa/*.mjs'):
     for path in sorted(root.glob(glob)):
         files[path.relative_to(root).as_posix()] = path
 license_path = root / 'node_modules' / 'three' / 'LICENSE'

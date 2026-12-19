@@ -11,10 +11,10 @@
 [hidden]{display:none!important}
 html,body{width:100%;height:100%}
 body{overflow:hidden;user-select:none;font-family:"Microsoft Yahei","PingFang SC",sans-serif;margin:0;background:#142031;color:#fff4db}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}
-canvas:active{cursor:grabbing}
-canvas.inspecting{cursor:crosshair}
-canvas{-webkit-touch-callout:none}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+#view.inspecting{cursor:crosshair}
+#view{-webkit-touch-callout:none}
 #shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#0c152643,transparent 20%,transparent 77%,#05122280),radial-gradient(ellipse 84% 85% at center,transparent 50%,#0811272b 89%,#0711275c);transition:opacity .4s}
 #ui{position:absolute;inset:0;pointer-events:none;transition:opacity .36s}
 header{position:absolute;top:calc(var(--pad) * .83);left:var(--pad);filter:drop-shadow(0 2px 7px #0f182c6b)}
@@ -106,13 +106,18 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
 #resolution[aria-pressed=true]{color:#ffedc3}
 @media(max-width:620px){nav button{width:22vw}}
 @media(max-width:380px){.tools{gap:4px}.tools button,.tools .solo{width:32px;height:34px}h1{font-size:37px}}
+h1 .inked{display:block;position:relative;width:3em;height:1em;color:transparent;white-space:nowrap;overflow:hidden}
+h1 .inked canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+h1 .seal.inked{width:1.78em;height:3.1em;writing-mode:horizontal-tb;padding:0}
+h1 .seal.inked canvas{inset:8% 9%;width:82%;height:84%}
+@media(max-width:340px){h1{font-size:34px}.en{letter-spacing:.12em}}
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="贵阳甲秀楼三维场景，可拖动旋转、滚轮缩放"></canvas>
 <div id="shade"></div>
 <div id="ui">
-<header><h1>甲秀楼<span class="seal">贵阳</span></h1><div class="en">JIAXIU TOWER</div></header>
+<header><h1><span data-ink>甲秀楼</span><span class="seal" data-ink>贵阳</span></h1><div class="en">JIAXIU TOWER</div></header>
 <div class="tools">
 <button id="resolution" class="glass" title="切换为流畅画质（Q）" aria-label="切换为流畅画质（Q）" aria-pressed="true"><b>HQ</b><span class="label">超清</span></button>
 <button id="daylight" class="glass" title="切换时辰（T）" aria-label="切换时辰"><svg viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 2v4M3 7l2.5 2.5M21 7l-2.5 2.5"/></svg><span class="label">暮色</span></button>

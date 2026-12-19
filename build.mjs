@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
 const result=await build({
+  loader:{'.png':'dataurl'},
   entryPoints:['src/main.js'],bundle:true,format:'iife',target:'es2020',
   minify:true,legalComments:'none',charset:'utf8',write:false
 })

@@ -1,3 +1,4 @@
+import {prepareLettering} from './lettering.js'
 import {woodland} from './woodland.js'
 import * as T from 'three'
 import {PI,clamp,max,min,Batch,tiles,cos,sin,mix,abs} from './geometry.js'
@@ -15,7 +16,8 @@ function fail(msg){
   el('loader').hidden=true;el('ui').hidden=true
   el('err').textContent=msg;el('err').hidden=false
 }
-requestAnimationFrame(()=>{
+requestAnimationFrame(async()=>{
+  try{await prepareLettering()}catch(error){console.warn('Using system lettering',error)}
   try{init()}catch(e){
     console.error(e)
     fail('场景未能初始化，请使用支持 WebGL 2 的新版浏览器并开启硬件加速。')
