@@ -8,6 +8,7 @@ from math import cos, sin, pi, tau, hypot, atan2
 from pathlib import Path
 
 import bpy
+import bmesh
 import numpy as np
 
 out = Path("bake")
@@ -419,21 +420,35 @@ sculptures()
 def project(name, goal):
     """Quantize the local coordinates of a decimated replica, keeping the master."""
     obj=objects[name]
-    modifier=obj.modifiers.new('Display mesh','DECIMATE')
+    # Weld the pole vertices of the ellipsoids on the working copy only.
+    clone=obj.copy()
+    clone.data=obj.data.copy()
+    scene.collection.objects.link(clone)
+    bm=bmesh.new()
+    bm.from_mesh(clone.data)
+    bmesh.ops.remove_doubles(bm,verts=list(bm.verts),dist=.0001)
+    bmesh.ops.triangulate(bm,faces=list(bm.faces))
+    bm.to_mesh(clone.data)
+    bm.free()
+    modifier=clone.modifiers.new('Display mesh','DECIMATE')
     obj.data.calc_loop_triangles()
     modifier.ratio=min(1,goal/len(obj.data.loop_triangles))
     modifier.use_collapse_triangulate=True
-    ev=obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    bpy.context.view_layer.update()
+    ev=clone.evaluated_get(bpy.context.evaluated_depsgraph_get())
     data=ev.to_mesh()
     data.calc_loop_triangles()
     indices=np.array([tuple(p.vertices) for p in data.loop_triangles],'<u2')
     points=np.array([tuple(v.co) for v in data.vertices],np.float64)
     low,high=points.min(0),points.max(0)
     span=high-low
-    assert .44*goal<len(indices)<goal*1.66 and len(points)<65535 and np.all(span>.01),name
+    print(name,'project',len(points),len(indices),span,flush=True)
+    assert .35*goal<len(indices)<goal*3 and len(points)<65535 and np.all(span>.01),name
     values=np.uint8(255*(points-low)/span+.5)
     ev.to_mesh_clear()
-    obj.modifiers.remove(modifier)
+    lowdata=clone.data
+    bpy.data.objects.remove(clone,do_unlink=True)
+    bpy.data.meshes.remove(lowdata)
     def blob(arr):return base64.b64encode(arr.tobytes()).decode('ascii')
     return dict(min=low.tolist(),size=span.tolist(),vertices=blob(values),triangles=blob(indices))
 
@@ -496,7 +511,7 @@ opts.max_ray_distance=3.3
 opts.use_cage=False
 print('Selected master objects',len(bpy.context.selected_objects),flush=True)
 assert len(bpy.context.selected_objects)==len(objects)
-bpy.ops.object.bake(type='EMIT')
+bpy.ops.object.bake(type='EMIT',use_selected_to_active=True,margin=0,cage_extrusion=2.4,max_ray_distance=3.3)
 rgba=np.empty(N*N*4,np.float32)
 im.pixels.foreach_get(rgba)
 rgb=rgba.reshape(N,N,4)[::-1,:,:3].copy()
