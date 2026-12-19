@@ -1,5 +1,10 @@
 import * as T from 'three'
 import preview from '../materials/preview.webp'
+import boughs from '../materials/boughs-lite.webp'
+import willow from '../materials/willow-lite.webp'
+import balconies from '../materials/balconies-lite.webp'
+import westbank from '../materials/westbank-lite.webp'
+import carvings from '../materials/carvings-lite.webp'
 import {integrateSpecular} from './specular.js'
 
 // The atlas is linear data, including a roughness channel in the alpha
@@ -25,11 +30,45 @@ export function surfaces(uni,invalidate){
   uni.hasLut={value:false}
   uni.clouds={value:null}
   uni.cloudMix={value:0}
+  uni.summer={value:null}
+  uni.summerWeight={value:0}
+  uni.visibilityMap={value:null}
+  uni.visibilityWeight={value:0}
+  uni.patinaMap={value:null}
+  uni.riverside={value:null}
+  uni.patinaWeight={value:0}
+  uni.riverWeight={value:0}
   let hi=false,computing=false,sky=false
   const status=document.body.dataset
   status.light='analytic'
   status.maps='procedural'
   status.sky='procedural'
+  status.summer='procedural'
+  status.visibility='analytic'
+  status.patina='analytic'
+  status.riverside='analytic'
+  const district=[
+    ['carvings',carvings,__CARVINGS__],
+    ['boughs',boughs,__BOUGHS__],
+    ['willow',willow,__WILLOW__],
+    ['balconies',balconies,__BALCONIES__],
+    ['westbank',westbank,__WESTBANK__]
+  ]
+  const upgrading=new Set()
+  async function apply(name,url){
+    const map=await load(url)
+    map.anisotropy=name==='carvings'?8:name==='balconies'||name==='westbank'?6:2
+    const slot=uni[name]
+    if(slot.value?.image.width>=map.image.width){map.dispose();return}
+    slot.value?.dispose()
+    slot.value=map
+    status[name]=map.image.width>320?'full':'preview'
+    invalidate()
+  }
+  const districtReady=Promise.all(district.map(([name,lite])=>{
+    uni[name]={value:null}
+    return apply(name,lite).catch(()=>{status[name]='missing'})
+  }))
   function set(texture){
     const size=texture.image.width
     if(size<=uni.surfaceSize.value){texture.dispose();return}
@@ -40,9 +79,37 @@ export function surfaces(uni,invalidate){
     invalidate()
   }
   load(preview).then(set).catch(()=>{})
-  return level=>{
+  function refine(level){
     if(level<1)return
     const detail=__INLINE_HD__||location.protocol!=='file:'&&(!navigator.connection?.saveData||level===3)
+    if(detail)for(const [name,,url] of district){
+      if(upgrading.has(name))continue
+      upgrading.add(name)
+      apply(name,url).catch(()=>upgrading.delete(name))
+    }
+    if(detail){
+      const add=(name,slot,weight,url)=>{
+        if(upgrading.has(name))return
+        upgrading.add(name)
+        load(url).then(tex=>{
+          if(name==='visibility'){
+            tex.generateMipmaps=false
+            tex.minFilter=tex.magFilter=T.LinearFilter
+          }else{
+            tex.minFilter=T.LinearMipmapLinearFilter
+            tex.anisotropy=name==='patina'?6:2
+          }
+          slot.value=tex
+          weight.value=1
+          status[name]='full'
+          invalidate()
+        }).catch(()=>upgrading.delete(name))
+      }
+      add('visibility',uni.visibilityMap,uni.visibilityWeight,__VISIBILITY__)
+      add('patina',uni.patinaMap,uni.patinaWeight,__PATINA__)
+      add('riverside',uni.riverside,uni.riverWeight,__RIVERSIDE__)
+      add('summer',uni.summer,uni.summerWeight,__SUMMER__)
+    }
     if(!hi&&detail){
       hi=true
       load(__STONE__).then(set).catch(()=>{hi=false})
@@ -70,4 +137,5 @@ export function surfaces(uni,invalidate){
       }).catch(()=>{status.light='analytic'})
     }
   }
+  return {refine,districtReady}
 }

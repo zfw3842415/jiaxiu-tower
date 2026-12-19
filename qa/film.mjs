@@ -1,9 +1,10 @@
-import {shotLength,shotCount} from './sequence.mjs'
+import {shotLength as wideLength,detailLength,shotCount} from './sequence.mjs'
 import {studio} from './studio.mjs'
 import {writeMp4} from './mp4.mjs'
 const test=process.argv.includes('--test'),hd=process.argv.includes('--hd'),width=hd?1920:3840,height=hd?1080:2160
+const details=process.argv.includes('--details'),shotLength=details?detailLength:wideLength
 const fps=30,secs=test?2.5:shotCount*shotLength,frameCount=Math.round(fps*secs)
-const target=test?'qa/clip.mp4':'甲秀楼·南明晚渡.mp4'
+const target=test?'qa/clip.mp4':details?'甲秀楼·古建近景.mp4':'甲秀楼·南明晚渡.mp4'
 const tracks={
   v:{id:1,kind:'v',scale:90000,delta:90000/fps,width,height,samples:[]},
   a:{id:2,kind:'a',scale:48000,delta:1024,width:0,height:0,samples:[]}
@@ -18,7 +19,7 @@ try{
     }
     if(kind==='v'&&t.samples.length%120===0)console.log('Frame',t.samples.length)
   })
-  await page.evaluate(async({width,height,frameCount,fps,shotLength})=>{
+  await page.evaluate(async({width,height,frameCount,fps,shotLength,details})=>{
     const toString=b=>{
       let s=''
       for(let j=0;j<b.length;j+=16384)s+=String.fromCharCode(...b.subarray(j,j+16384))
@@ -71,24 +72,26 @@ try{
     if(!(await VideoEncoder.isConfigSupported(config)).supported)throw Error('No encoder for '+config.codec)
     ve.configure(config)
     let last=-1
+    const titleEnd=details?shotLength-.11:5.7
     for(let i=0;i<frameCount;i++){
       const t=i/fps,j=Math.floor(t/shotLength)
-      window.shot(t,'movie')
+      if(details)window.detailShot(t)
+      else window.shot(t,'movie')
       ctx.drawImage(src,0,0,width,height)
       ctx.fillStyle=edge;ctx.fillRect(0,0,width,height)
-      if(t>.18&&t<5.7){
+      if(t>.18&&t<titleEnd){
         ctx.save()
-        ctx.globalAlpha=Math.min(Math.min(1,(t-.18)/.92),Math.max(0,(5.7-t)/.79))
+        ctx.globalAlpha=Math.min(Math.min(1,(t-.18)/.92),Math.max(0,(titleEnd-t)/.79))
         ctx.translate(width*.0611,height*.774)
         ctx.scale(height/1080,height/1080)
         ctx.shadowColor='rgba(7,18,29,.96)';ctx.shadowBlur=14;ctx.shadowOffsetY=2
         ctx.fillStyle='#fff2d4';ctx.font='86px STXingkai,KaiTi,serif'
         ctx.fillText('甲秀楼',-3,0)
         ctx.fillStyle='#ffdfa1';ctx.font='24px KaiTi,serif'
-        ctx.fillText('贵 阳   ·   南 明 晚 渡',10,47)
+        ctx.fillText(details?'贵 阳   ·   古 建 近 景':'贵 阳   ·   南 明 晚 渡',10,47)
         ctx.restore()
       }
-      if(total-t<5.9){
+      if(total-t<(details?shotLength:5.9)){
         ctx.save()
         ctx.textAlign='right';ctx.shadowColor='#0b1426';ctx.shadowBlur=5
         ctx.fillStyle='rgba(246,244,234,.937)'
@@ -109,7 +112,7 @@ try{
       }
     }
     await ve.flush();ve.close();await send('v')
-  },{width,height,frameCount,fps,shotLength})
+  },{width,height,frameCount,fps,shotLength,details})
   if(tracks.v.samples.length!==frameCount)throw Error('Missing frames')
   await writeMp4(Object.values(tracks),target)
   console.log('Saved',target)

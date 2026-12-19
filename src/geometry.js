@@ -15,7 +15,7 @@ export function blend(c,d,v){const r=rgb(d);return rgb(c).map((q,i)=>mix(q,r[i],
 const axis = new T.Vector3(), across = new T.Vector3(), up = new T.Vector3(), other = new T.Vector3()
 const identity = [0,0,0,1,0,1]
 
-// Accumulate colored triangles per moving object. The architecture needs just one draw call.
+// Accumulate colored triangles per object. Districts share vertex buffers.
 export class Batch {
   constructor(capacity=4096,indexCapacity=capacity*3){
     this.count=0;this.used=0
@@ -145,22 +145,67 @@ export class Batch {
   line(points,r,c,n=6,f=0){
     for(let i=1;i<points.length;i++)this.rod(points[i-1],points[i],r,r,c,n,f)
   }
-  mesh(mat){
+  mesh(mat,{floatKind=false}={}){
     const g=new T.BufferGeometry()
     // Give Three.js views of the filled range without duplicating the mesh.
     const n=this.count
     g.setAttribute('position',new T.BufferAttribute(this.p.subarray(0,n*3),3))
     g.setAttribute('color',new T.BufferAttribute(this.c.subarray(0,n*3),3))
-    g.setAttribute('kind',new T.BufferAttribute(this.f.subarray(0,n),1))
+    const kind=this.f.subarray(0,n)
+    g.setAttribute('kind',new T.BufferAttribute(floatKind?kind:new Uint8Array(kind),1))
     const idx=this.i.subarray(0,this.used)
     g.setIndex(new T.BufferAttribute(n<65535?new Uint16Array(idx):idx,1))
-    g.computeVertexNormals()
+    g.setAttribute('normal',new T.BufferAttribute(smoothNormals(this.p,n,idx),3,true))
     const mesh=new T.Mesh(g,mat)
     this.p=this.c=this.f=this.i=null
     return mesh
   }
 }
 
+
+// Area-weighted normals, directly in typed arrays. Normalized signed shorts
+// halve GPU transfer and keep three-component normals for sloped eaves.
+function smoothNormals(p,count,index){
+  const n=new Float32Array(count*3)
+  for(let j=0;j<index.length;j+=3){
+    const a=index[j]*3,b=index[j+1]*3,c=index[j+2]*3
+    const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2]
+    const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2]
+    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx
+    n[a]+=x;n[a+1]+=y;n[a+2]+=z
+    n[b]+=x;n[b+1]+=y;n[b+2]+=z
+    n[c]+=x;n[c+1]+=y;n[c+2]+=z
+  }
+  const out=new Int16Array(n.length)
+  for(let j=0;j<n.length;j+=3){
+    const x=n[j],y=n[j+1],z=n[j+2]
+    const k=32767/(Math.sqrt(x*x+y*y+z*z)||1)
+    out[j]=Math.round(k*x);out[j+1]=Math.round(k*y);out[j+2]=Math.round(k*z)
+  }
+  return out
+}
+
+// Partition indexed triangles in place, preserving order within each pass.
+// Kind is constant across a triangle. The second pass uses the facade and
+// relief shader. Both share vertex attributes and cast one unbroken shadow.
+export function splitFinishes(mesh,frontage){
+  const g=mesh.geometry,ix=g.index.array,k=g.attributes.kind.array
+  let high=0
+  for(let i=0;i<ix.length;i+=3)if(k[ix[i]]>=20)high+=3
+  if(!high)return
+  if(high===ix.length){mesh.material=frontage;return}
+  const pending=new ix.constructor(high)
+  let a=0,b=0
+  for(let i=0;i<ix.length;i+=3){
+    const x=ix[i],y=ix[i+1],z=ix[i+2]
+    if(k[x]>=20){pending[b++]=x;pending[b++]=y;pending[b++]=z}
+    else {ix[a++]=x;ix[a++]=y;ix[a++]=z}
+  }
+  ix.set(pending,a)
+  g.addGroup(0,a,0)
+  g.addGroup(a,b,1)
+  mesh.material=[mesh.material,frontage]
+}
 
 // Static districts can share their vertex data. Only the indices and a
 // tight bounding sphere are local to each tile. Split after computing the

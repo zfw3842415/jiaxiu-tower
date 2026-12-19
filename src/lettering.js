@@ -1,7 +1,7 @@
 import sheetUrl from './lettering.png'
 import {inscriptions} from './inscriptions.js'
 
-const sheet=new Image()
+const sheet=typeof Image!=='undefined'?new Image():null
 
 // Only the 3D plaques need to wait for this sheet. The header is static HTML.
 export async function prepareLettering(){

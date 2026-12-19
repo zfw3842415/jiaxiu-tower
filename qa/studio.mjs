@@ -14,6 +14,7 @@ export async function studio(width=1280,height=720){
       boat(t);birds(t);drive(t)
       let [conf,light]=cameraPath(t)
       phase.set(...light)
+      uni.blueHour.value=mode?.[3]||0
       if(j==='tour'){
         pose=presets()[0];dest={...pose}
         tour=false;pose.az=0;phase.set(0,1,0)
@@ -34,12 +35,19 @@ export async function studio(width=1280,height=720){
       return [camera.position.toArray(),info.triangles,info.calls,uni.reproject.value]
     }
     window.shot=shot
+    window.detailShot=t=>shot(t,...detailPath(t))
+    // Fixed export dimensions independent of the interactive pixel budget.
+    window.setPrintSize=(width,height)=>{
+      if(Math.max(width,height)>maxSide)throw Error('Unsupported render size')
+      renderer.setDrawingBufferSize(width,height,1)
+      world.resize(canvas.width,canvas.height)
+    }
     window.prepareArt=()=>{world.refine(3);uni.cloudMix.value=1}
     window.stage=scene
     window.views=photoPoses
     window.getAudio=score
   `
-  code="import {cameraPath} from '../qa/sequence.mjs'\nimport {score} from './music.js'\n"+code.slice(0,last)+instrument+code.slice(last+'requestAnimationFrame(step)'.length)
+  code="import {cameraPath,detailPath} from '../qa/sequence.mjs'\nimport {score} from './music.js'\n"+code.slice(0,last)+instrument+code.slice(last+'requestAnimationFrame(step)'.length)
   const result=await build({define:await mapPaths(true),loader:{'.png':'dataurl','.webp':'dataurl'},stdin:{contents:code,resolveDir:resolve('src')},bundle:true,minify:true,write:false,format:'iife'})
   const html=(await pageTemplate()).replace('<!-- bundle -->',()=>'<script>'+result.outputFiles[0].text+'</script>')
   const path=resolve('qa/studio.html')
@@ -51,6 +59,6 @@ export async function studio(width=1280,height=720){
   await page.goto(pathToFileURL(path).href)
   await page.waitForFunction(()=>typeof shot==='function')
   await page.evaluate(()=>window.prepareArt())
-  await page.waitForSelector('body[data-maps=full][data-sky=volume]')
+  await page.waitForSelector('body[data-maps=full][data-sky=volume][data-boughs=full][data-balconies=full][data-willow=full][data-carvings=full][data-visibility=full][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]')
   return {page,browser}
 }

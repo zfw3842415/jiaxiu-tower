@@ -148,10 +148,16 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
   @media(max-width:620px){
     :is(#locations,#details){display:grid;grid-template-columns:repeat(3,1fr);width:calc(100vw - 36px)}
     :is(#locations,#details) button{padding:0 2px;min-width:0}
-    #locations{grid-template-columns:repeat(4,1fr)}
-    #locations .caption{font-size:clamp(12px,3.74vw,16px)}
+    :is(#locations,#details){grid-template-columns:repeat(4,1fr)}
+    :is(#locations,#details) .caption{font-size:clamp(12px,3.74vw,16px)}
   }
   @media(forced-colors:active){.caption{width:auto;text-indent:0}.caption::before{display:none}}
+}
+@media(min-width:791px) and (max-height:685px){
+  #details{grid-template-columns:repeat(2,auto)}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #details{display:grid;grid-template-columns:repeat(2,auto);max-height:calc(100dvh - 149px);overflow-y:auto;overscroll-behavior:contain;width:auto}
 }
 </style>
 </head>
@@ -172,6 +178,7 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
 <div id="tips"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v4"/></svg><span>拖动旋转</span><svg viewBox="0 0 24 24"><path d="M12 2v20M8 6l4-4 4 4M8 18l4 4 4-4"/></svg><span>滚轮缩放</span><kbd>Z</kbd><span>按住看细节</span><span class="touch">单指旋转 · 双指缩放 · 长按看细节</span></div>
 <div id="details" class="glass" role="group" aria-label="建筑近景" hidden>
 <button aria-pressed="true">桥上望楼</button><button>涵碧亭</button><button>桥拱石砌</button><button>飞檐彩绘</button><button title="从甲秀楼向西看（6）">楼前望河</button><button title="沿南明河下游看（7）">顺流远眺</button>
+<!-- closeups -->
 </div>
 <div id="locations" class="glass" role="group" aria-label="七个照片机位和航拍俯视" hidden>
 <button title="对应照片 1，入夜后的浮玉桥">灯映浮玉</button><button title="对应照片 2，南明河与两岸街区">河湾全景</button><button title="对应照片 3，隔河望甲秀楼">隔河望楼</button><button title="对应照片 4，朝向远处的南明桥">远望南明桥</button><button title="对应照片 5，从甲秀广场上空望向翠微园">涵碧亭上空</button><button title="对应照片 6，眺望浮玉桥和北岸">回望北岸</button><button title="对应照片 7，贴近水面看塔影">临水塔影</button><button title="垂直俯视浮玉桥、甲秀楼和河湾（9）">航拍俯视</button>

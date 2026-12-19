@@ -151,6 +151,8 @@ export function resolvePass(renderer,camera){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat)
   quad.frustumCulled=false
   const screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  // Use the canvas colour space, before the offscreen passes are queued.
+  renderer.compile(quad,screen)
   let glow
   function pass(material,target){
     quad.material=material

@@ -2,6 +2,9 @@ import {chromium} from 'playwright-core'
 import {strict as assert} from 'node:assert'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
+import {inscriptions} from '../src/inscriptions.js'
+const ink=Object.values(inscriptions)
+const sheetSize=[0,1].map(i=>Math.max(...ink.map(region=>region[i]+region[2+i])))
 const url=pathToFileURL(resolve('index.html')).href
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
 try{
@@ -9,7 +12,7 @@ try{
     const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,offline:true,hasTouch:mobile,isMobile:mobile})
     const p=await ctx.newPage(),errors=[]
     p.on('pageerror',e=>errors.push(String(e)))
-    await p.addInitScript(()=>{
+    await p.addInitScript(([width,height])=>{
       // Hold Three.js at its first frame to check the loading screen in isolation.
       const raf=window.requestAnimationFrame.bind(window),pending=[]
       window.requestAnimationFrame=fn=>pending.push(fn)
@@ -17,14 +20,14 @@ try{
       window.inkRegions=new Set()
       const original=CanvasRenderingContext2D.prototype.drawImage
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
-        if(image.naturalWidth===1024&&image.naturalHeight===2828)
+        if(image.naturalWidth===width&&image.naturalHeight===height)
           window.inkRegions.add(args.slice(0,4).join(','))
         return original.call(this,image,...args)
       }
-    })
+    },sheetSize)
     await p.goto(url)
     assert.equal(await p.getAttribute('body','data-device'),mobile?'phone':'desktop')
-    assert.equal(await p.locator('button .caption').count(),26)
+    assert.equal(await p.locator('button .caption').count(),32)
     assert(await p.locator('.caption').evaluateAll(nodes=>nodes.every(n=>
       getComputedStyle(n,'::before').maskImage.startsWith('url("data:image/png'))))
     const initial=await p.evaluate(()=>Array.from(document.querySelectorAll('h1 img,#loader img'),i=>
@@ -35,7 +38,8 @@ try{
     if(mobile)await p.screenshot({path:'qa/loading-'+w+'.png'})
     await p.evaluate(()=>window.startScene())
     await p.waitForSelector('body.ready')
-    assert.equal(await p.evaluate(()=>window.inkRegions.size),7,'All seven plaques use embedded artwork')
+    assert.deepEqual(await p.evaluate(()=>[...window.inkRegions].sort()),ink.map(r=>r.join(',')).sort(),
+      'The pavilion name and four couplet strips must use the exact embedded artwork regions')
     assert.deepEqual(await p.locator('h1').boundingBox(),titleBox)
     assert(await p.locator('#loader').isHidden())
     if(mobile)await p.screenshot({path:'qa/lettering-'+w+'.png'})

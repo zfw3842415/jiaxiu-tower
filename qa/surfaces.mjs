@@ -8,6 +8,8 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--ena
 const index=await readFile('index.html'),recipe=JSON.parse(await readFile('materials/recipe.json','utf8'))
 const map=await readFile('materials/jiaxiu.webp')
 const sky=await readFile('materials/clouds.webp')
+Object.assign(recipe.sha256,JSON.parse(await readFile('materials/carvings.json','utf8')).sha256)
+Object.assign(recipe.sha256,JSON.parse(await readFile('materials/visibility.json','utf8')).sha256)
 for(const [name,hex] of Object.entries(recipe.sha256)){
   assert.equal(createHash('sha256').update(await readFile('materials/'+name)).digest('hex'),hex)
 }
@@ -21,9 +23,13 @@ try{
     if(phone&&!live)await p.addInitScript(()=>{
       Object.defineProperty(navigator,'gpu',{value:undefined})
       Object.defineProperty(window,'OffscreenCanvas',{value:undefined})
+      Object.defineProperty(window,'Worker',{value:undefined})
     })
     if(!live)await p.route('**/*',async route=>{
       if(route.request().url()===base)return route.fulfill({body:index,contentType:'text/html'})
+      const name=new URL(route.request().url()).pathname.split('/').at(-1)
+      if(['balconies.webp','boughs.webp','willow.webp','carvings.webp','visibility.webp','patina.webp','riverside.webp','westbank.webp','summer.webp'].includes(name))
+        return route.fulfill({body:await readFile('materials/'+name),contentType:'image/webp'})
       if(route.request().url().includes('materials/clouds.webp'))return route.fulfill({body:sky,contentType:'image/webp'})
       if(route.request().url().includes('materials/jiaxiu.webp')){
         await new Promise(r=>setTimeout(r,1400))
@@ -39,7 +45,8 @@ try{
     const state=()=>p.evaluate(()=>({...document.body.dataset,gpu:!!navigator.gpu,width:document.querySelector('canvas').width}))
     console.log(name,'first frame',await state())
     assert.equal((await state()).facade,phone&&!live?'main':'worker')
-    await p.waitForSelector('body[data-maps="full"][data-sky="volume"]',{timeout:60000})
+    assert.equal((await state()).assembly,phone&&!live?'main':'worker')
+    await p.waitForSelector('body[data-maps="full"][data-sky="volume"][data-boughs="full"][data-balconies="full"][data-willow="full"][data-carvings="full"][data-visibility="full"][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]',{timeout:60000})
     await p.waitForTimeout(900)
     console.log('after refinement',await state())
     await p.screenshot({path:name+'.png'})

@@ -1,20 +1,17 @@
 import {phone} from './device.js'
-import {canopy} from './woodland.js'
+import {tree,shrub,wallVines} from './branches.js'
+export {foliage} from './branches.js'
 import {PI,TAU,cos,sin,mix,abs,pow,max,min,rand,pick,tint,blend,clamp,rng} from './geometry.js'
 import {riverLeft,riverRight,bridgeZ,deck,lantern,pavilion} from './architecture.js'
-import * as T from 'three'
 import {riverfront} from './riverfront.js'
-import {clearOfStreet} from './roads.js'
 import {supports,axis} from './layout.js'
-const leaves=[]
-const willowSeed=rng(382907)
 
 export function background(b){
   // Layered, irregular limestone ridgelines, visible through a veil of river mist.
   for(let layer=0;layer<4;layer++){
     const n=phone?880:1584,R=[1240,1070,923,785][layer],peaks=[],shape=rng(7808+layer*533)
     for(let i=0;i<49;i++){
-      peaks.push([shape(0,TAU),shape(.022,.072),shape(.032,.084)])
+      peaks.push([shape(0,TAU),shape(.052,.162),shape(.018,.061)])
     }
     const heights=[]
     for(let i=0;i<=n;i++){
@@ -24,15 +21,15 @@ export function background(b){
         const d=min(abs(a-x),TAU-abs(a-x))/w
         dy=Math.max(dy,h/(1+pow(d,2.67)))
       }
-      const serrations=.007*sin(83*a+layer)+.004*sin(151*a)+.0021*cos(313*a+layer)+shape(-.0028,.0028)
-      const valley=1-.25*Math.exp(-(((a-3.25)/.086)**2))
-      const H=.114-layer*.024+.021*sin(12*a+1.2*layer)+.021*cos(7*a+layer)+.008*sin(34*a+layer)+dy*.769
-      heights.push(R*(H*valley+serrations)*(.855-.19*Math.pow(abs(cos(a)),6)))
+      const serrations=.0023*sin(83*a+layer)+.0013*sin(151*a)+.0011*cos(313*a+layer)+shape(-.0015,.0015)
+      const valley=1-.337*Math.exp(-(((a-3.25)/.157)**2))
+      const H=.094-layer*.017+.013*sin(12*a+1.2*layer)+.019*cos(7*a+layer)+.004*sin(34*a+layer)+dy*.709
+      heights.push(R*(H*valley+serrations)*(.946-.21*Math.pow(abs(cos(a)),6)))
     }
     heights[n]=heights[0]
     b.grid(n,10,(u,v)=>{
       const a=u*TAU,P=a+.021*sin(a*19+layer)*(1-v)
-      const r=R*(1+v*.091+.039*sin(a*7+layer)+.017*sin(59*a+v)+.004*cos(175*a+v*4))
+      const r=R*(1+v*.091+.043*sin(a*7+layer)+.011*sin(37*a+v)+.002*cos(101*a+v*4))
       return [r*sin(P),mix(-9,heights[Math.round(n*u)],v),r*cos(P)]
     },(u,v)=>[.635-layer*.168,v,0],6)
   }
@@ -132,102 +129,14 @@ function fern(b,x,y,z,s){
   }
 }
 const greens=[0x415f33,0x758e45,0x2c5531,0x476934,0x6e883c,0x8b9d46]
-const reds=[0xbc4830,0xd0712f,0x902b23,0xa93620,0xcd5531]
+const undergrowth=rng(3322445)
 function bush(b,x,y,z,r,c,count=1){
   for(let i=0;i<count;i++){
-    const d=rand(.38,.91)*r,a=rand(0,TAU),w=r*rand(.563,.872)
-    const px=x+cos(a)*d,pz=z+sin(a)*d,py=y+rand(-.332,.415)*r
-    const color=tint(c,rand(.76,1.23))
-    const H=w*rand(.66,.91),phase=px*5.124+pz*2.634+py*.722
-    b.grid(6,4,(u,v)=>{
-      const a=u*TAU,l=(v-.5)*PI,k=cos(l)
-      const bulge=1+.173*sin(3*a+phase)*k+.138*cos(a*2+phase+l*9)*k
-      return [px+w*k*bulge*cos(a)*.83,py+H*bulge*sin(l)*.84,pz+w*k*bulge*sin(a)*.83]
-    },(u,v)=>tint(color,rand(.557,1.181)*(.26+.927*v)),3)
-    for(let j=0;j<29;j++){
-      const k=rand(0,TAU),l=rand(-.4,1.46)
-      const X=px+w*cos(k)*cos(l),Y=py+w*sin(l)*.715,Z=pz+w*sin(k)*cos(l)
-      const m=rand(.08,.31)*w,q=m*rand(.52,1.01)
-      const tone=tint(color,rand(.73,1.27)*(.83+.26*sin(l)))
-      if(j%2===0&&r>.43){
-        leaves.push([...b.xyz(X,Y,Z),Math.min(1.823,w*b.base[5]*.798),...tone])
-      }else if(r<.43){
-        b.tri([X-m,Y-q,Z],[X+m,Y-q*.26,Z+q],[X-m*.36,Y+q,Z+q],tone,3)
-      }
-    }
+    const d=undergrowth(.31,.88)*r,a=undergrowth(0,TAU),w=r*undergrowth(.548,.895)
+    const px=x+cos(a)*d,pz=z+sin(a)*d,py=y+undergrowth(-.332,.401)*r
+    const light=undergrowth(.618,1.171)*(.664+((c>>8)&255)*.0031)
+    shrub(b,px,py,pz,w,w*undergrowth(.737,.986),light)
   }
-}
-function tree(b,x,z,s,y=deck,willow=false,red=false){
-  const bark=0x4b3b2e, color=pick(red?reds:greens)
-  const large=s>1.33
-  const loc=b.xyz(x,y,z)
-  const distant=phone&&Math.hypot(loc[0],loc[2])>140
-  const clump=distant?(b,X,Y,Z,R,C,count)=>{
-    canopy(b.xyz(X,Y,Z),b.base[5]*R*(count>1?1.91:1.43),tint(C,1.05))
-    // Advance past the same procedural draws as the full canopy.
-    for(let n=0;n<186*count;n++)rand()
-  }:bush
-  b.at(x,y,z,rand(0,TAU),s,()=>{
-    b.rod([0,-.21,0],[.29,2.74,.14],.224,.123,bark,8,9)
-    b.rod([.29,2.74,.14],[0,5.04,0],.132,.035,bark,6,9)
-    const count=willow?7:5
-    for(let j=0;j<count;j++){
-      const a=j*TAU/count+rand(0,.35),r=rand(1.13,2.075)
-      const X=r*sin(a),Z=r*cos(a),Y=rand(3.48,5.06)
-      const split=[X*.57,2.621,Z*.61]
-      b.rod([.18,1.58,.076],split,.107,.092,bark,6,9)
-      b.rod(split,[X,Y,Z],.096,.031,bark,6,9)
-      if(!distant)for(const d of [-1,1]){
-        const end=[X+.85*d*cos(a),Y-.287,Z-.8*d*sin(a)]
-        b.rod(split,end,.062,.024,bark,6,9)
-        b.rod(end,[X+.31*d*cos(a),Y+.59,Z-.37*d*sin(a)],.027,.014,bark,5,9)
-      }
-      clump(b,X,Y,Z,rand(1.04,1.487),tint(color,rand(.76,1.19)),willow?2:3)
-      if(large)clump(b,X*.793,Y-.934,Z*.793,rand(.996,1.52),tint(color,rand(.568,.91)),1)
-      if(willow){
-        for(let k=0;k<13;k++){
-          const t=rand(-.85,.85)+a,w=rand(.65,1.64),length=rand(1.7,4.99)
-          const sx=X+w*sin(t),sz=Z+w*cos(t),tilt=rand(.11,.49)
-          // Trim only the hanging tips above the road, leaving the river
-          // side of each willow free to trail towards the water.
-          const [tx,,tz]=b.xyz(sx,0,sz)
-          const l=clearOfStreet(tx,tz,1.45*s)?length:min(length,Y-2.74/s)
-          const c=tint(0x75833a,rand(.695,1.36))
-          // The main twig bows away from the crown, then hangs nearly
-          // vertical. Lanceolate leaves alternate along its spiral.
-          const r=willowSeed,twist=r(-.523,.523),lean=r(-.073,.073)
-          const branch=v=>{
-            const offset=v*tilt+.176*sin(v*4.31)
-            const sway=twist*v*v+.044*sin(v*6.7+k)*v
-            return [sx+offset*sin(t)+sway*cos(t),Y+.128-l*v,sz+offset*cos(t)-sway*sin(t)]
-          }
-          const visible=!phone||k%3!==1
-          if(visible)b.grid(1,phone?6:8,(u,v)=>{
-            const P=branch(v),w=.025*(u-.5)*(1.2-.91*v)
-            P[0]+=w;P[2]+=w*.574
-            return P
-          },tint(c,.73),3)
-          const n=Math.floor(7.368*l)+5
-          for(let ii=0;ii<n;ii++){
-            if(!visible||(phone&&ii%3===1)){r();r();r();r();r();continue}
-            const v=(ii+r(.02,.889))/n,[x1,y1,z1]=branch(v)
-            const az=t+ii*2.571+lean*ii
-            const dx=sin(az),dz=cos(az)
-            const length=r(.138,.259)*(.96-v*.267)
-            const open=r(.347,.89),width=r(.015,.028)*(phone?1.38:1)
-            const A=[x1,y1,z1],B=[x1+dx*length*open,y1-length,z1+dz*length*open]
-            const mid=[x1+dx*length*open*.697,y1-length*.368,z1+dz*length*open*.697]
-            const left=[mid[0]-dz*width,mid[1]+.016,mid[2]+dx*width]
-            const right=[mid[0]+dz*width,mid[1]-.013,mid[2]-dx*width]
-            const tone=tint(c,r(.824,1.357)*(.748+.454*v))
-            b.tri(A,left,B,tone,3)
-            b.tri(A,B,right,tint(tone,.79),3)
-          }
-        }
-      }
-    }
-    clump(b,0,5.25,0,1.532,color,4)
-  })
 }
 export function banks(b){
   riverfront(b,{tree,bush,house})
@@ -266,6 +175,7 @@ export function island(b){
       fern(b,X,3.532,z,r(.12,.397))
     }
   }
+  wallVines(b)
   // Vines along the masonry and the cutwaters are deliberately intermittent.
   const creeper=(x,y,z,n,drop)=>{
     for(let k=0;k<n;k++){
@@ -282,64 +192,6 @@ export function island(b){
     const X=d*r(.21,7.023)
     creeper(X,3.422,13.557-.471*abs(X),9,r(.443,1.294))
   }
-}
-export function foliage(world){
-  // Billboards carry only the outermost sprays. The shaded inner canopy is solid geometry.
-  const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=160
-  const ctx=canvas.getContext('2d'),r=rng(388)
-  for(let i=0;i<184;i++){
-    const a=r(0,TAU),d=r(1,66)
-    const x=80+cos(a)*d,y=80+sin(a)*d
-    const l=r(4,15.7),fade=r(.36,.92)
-    ctx.save()
-    ctx.translate(x,y);ctx.rotate(a+r(-.76,.76))
-    ctx.fillStyle='rgb('+[1,1,1].map(()=>Math.floor(fade*255)).join(',')+')'
-    ctx.beginPath();ctx.moveTo(-l*.481,0)
-    ctx.quadraticCurveTo(l*.11,-l*.55,l,0);ctx.quadraticCurveTo(l*.154,l*.682,-l*.481,0)
-    ctx.fill()
-    ctx.strokeStyle='rgba(244,248,205,.47)'
-    ctx.lineWidth=.68
-    ctx.beginPath();ctx.moveTo(-l*.43,0);ctx.lineTo(l*.82,0);ctx.stroke()
-    ctx.restore()
-  }
-  const tex=new T.CanvasTexture(canvas)
-  const g=new T.InstancedBufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3))
-  g.setIndex([0,1,2,0,2,3])
-  g.setAttribute('spray',new T.InstancedBufferAttribute(new Float32Array(leaves.flatMap(v=>v.slice(0,4))),4))
-  g.setAttribute('tint',new T.InstancedBufferAttribute(new Float32Array(leaves.flatMap(v=>v.slice(4))),3))
-  g.instanceCount=leaves.length;leaves.length=0
-  const mat=new T.ShaderMaterial({uniforms:{...world.uni,leaf:{value:tex}},
-    vertexShader:`attribute vec4 spray;attribute vec3 tint;
-      varying vec2 uvV;varying vec3 colorV;varying float fogV;
-      uniform vec3 phase;uniform float time;
-      void main(){
-        vec3 at=spray.xyz;
-        at.x+=.084*sin(at.z*.65+time*.97+at.y*.4);
-        at.z+=.048*sin(at.x*.7+time*1.12);
-        float f=sin(at.x*3.07+at.y*11.)*2.9+.058*sin(time*1.78+at.x);
-        vec4 pos=viewMatrix*vec4(at,1.);
-        uvV=position.xy*.5+.5;
-        vec2 q=mat2(cos(f),sin(f),-sin(f),cos(f))*position.xy;
-        pos.xy+=q*spray.w;
-        float fog=max(length(at.xz)*.5,length(cameraPosition-at)-21.);
-        fogV=.83*(1.-exp(-pow(max(fog-14.,0.)*.00149,1.18)));
-        float sun=.68+.32*smoothstep(5.,16.,at.y);
-        colorV=tint*(vec3(.91,.972,.979)*phase.x+vec3(.876,.657,.552)*phase.y+vec3(.316,.396,.576)*phase.z)*(.95+.29*q.y)*sun;
-        gl_Position=projectionMatrix*pos;
-      }`,
-    fragmentShader:`varying vec2 uvV;varying vec3 colorV;varying float fogV;
-      uniform sampler2D leaf;uniform vec3 phase;
-      void main(){
-        vec4 t=texture2D(leaf,uvV);
-        if(t.a<.275)discard;
-        vec3 haze=vec3(.80,.907,.945)*phase.x+vec3(.823,.662,.69)*phase.y+vec3(.176,.249,.403)*phase.z;
-        gl_FragColor=vec4(mix(colorV*(.29+.978*t.r),haze,fogV),1.);
-      }`})
-  const trees=new T.Mesh(g,mat)
-  trees.frustumCulled=false;trees.name='树梢'
-  world.scene.add(trees)
 }
 const botanical=rng(6413)
 function sprig(b,origin,angle,h,w,leaf,down=false){
@@ -362,59 +214,12 @@ function sprig(b,origin,angle,h,w,leaf,down=false){
 }
 
 function specimen(b,x,z,scale,willow,height=deck){
-  const r=botanical
-  b.at(x,height,z,willow?3.2:0,scale,()=>{
-    const bark=willow?0x574631:0x53332b
-    const tube=(path,w1,w2)=>{
-      for(let j=1;j<path.length;j++){
-        const a=(j-1)/(path.length-1),c=j/(path.length-1)
-        b.rod(path[j-1],path[j],mix(w1,w2,a),mix(w1,w2,c),bark,9,9)
-        if(j+1<path.length){
-          const radius=mix(w1,w2,c)
-          b.ball(...path[j],radius,radius,radius,bark,9,6,9)
-        }
-      }
-    }
-    const trunk=[[0,-.026,0],[-.08,.63,.057],[.05,1.131,.18],[.319,1.697,.073],[.46,2.473,.281],[.82,3.237,.374],[.53,4.34,.304],[.247,5.47,.484]]
-    tube(trunk,.223,.044)
-    for(let j=0;j<9;j++){
-      const a=j*TAU/9
-      tube([[0,.34,0],[.255*cos(a),.104,.255*sin(a)],[.781*cos(a),-.08,.681*sin(a)]],.099,.038)
-    }
-    for(let j=0;j<14;j++){
-      const a=j*2.399,h=2.09+(j/14)*3.704,radius=1.56+r(0,.99)-.741*(j/14)
-      const ox=radius*cos(a),oz=radius*sin(a)
-      const start=trunk[Math.min(6,2+Math.floor(j*.347))]
-      const joint=[ox*.63+.39,h-.58,oz*.614]
-      const branch=[start,[ox*.474+.28,h-.973,oz*.326],joint,[ox+.39,h,oz]]
-      tube(branch,.076,.022)
-      for(let k=0;k<5;k++){
-        const l=a+r(-1.08,1.08)
-        const end=[ox+.36+r(.21,1.03)*cos(l),h+r(.27,.87),oz+r(.26,1.13)*sin(l)]
-        tube([k%2?joint:branch[3],[(end[0]+ox+.47)*.5,h+.023,(end[2]+oz)*.5],end],.021,.006)
-        const shade=willow?[0x667b37,0x82933c,0x455f2f,0x91a644]:[0x2a582c,0x76953d,0x446333,0x5e8034,0x6e973d,0x40652b]
-        const C=shade[Math.floor(r()*shade.length)]
-        for(let p=0;p<14;p++){
-          const t=r(0,TAU),size=r(.238,.536)
-          const tip=[end[0]+cos(t)*r(.08,.674),end[1]+r(-.151,.24),end[2]+sin(t)*r(.08,.672)]
-          leaves.push([...b.xyz(...tip),size*b.base[5],...tint(C,r(.79,1.297))])
-          if(p%3===1)sprig(b,end,t,r(.028,.29),r(.229,.728),C)
-        }
-        if(willow){
-          for(let q=0;q<4;q++){
-            const drop=[end[0]+r(-.27,.27),end[1]+r(-.05,.04),end[2]+r(-.29,.29)]
-            sprig(b,drop,r(0,TAU),-min(end[1]-.38,r(1.23,4.79)),r(.084,.43),C,true)
-          }
-        }
-      }
-    }
-    for(let j=0;j<42;j++){
-      const a=r(0,TAU)
-      sprig(b,[cos(a)*r(.126,.94),.165,sin(a)*r(.17,.975)],a,r(.219,.869),r(.114,.588),0x73934d)
-    }
-  })
+  tree(b,x,z,scale,height,willow)
+  for(let j=0;j<17;j++){
+    const a=botanical(0,TAU),w=botanical(.228,1.194)*scale
+    fern(b,x+cos(a)*w,height,z+sin(a)*w,botanical(.126,.381)*scale)
+  }
 }
-
 export function garden(b){
   specimen(b,-4.311,-13.932,.947,false,deck-.313)
   specimen(b,4.157,-13.938,1.027,false,deck-.313)

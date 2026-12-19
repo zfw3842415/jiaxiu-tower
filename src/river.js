@@ -5,7 +5,7 @@ import {halos} from './world.js'
 
 export function ferry(world){
   const {scene,solid,uni}=world
-  const b=new Batch(), plank=0x73422a,side=0x4d2d26,edge=0xc88c46,rib=0xa46d35
+  const b=new Batch(25000,79000), plank=0x73422a,side=0x4d2d26,edge=0xc88c46,rib=0xa46d35
   const rim=(t,u,sign)=>{
     let v=t*2-1,y=-.199+.687*u+.394*v**4
     return [v*(2.969+u*.548),y,sign*(.592+.285*u)*(1-.757*v**4)]
@@ -91,6 +91,7 @@ export function ferry(world){
   b.line(coil,.017,0xe0b475,6)
   for(let j=0;j<3;j++)b.pillar(-2.96,.732+j*.032,0,.074,.03,0xd0a56b,10)
   const boat=b.mesh(solid)
+  boat.name='南明河游船'
   boat.add(halos(b.halos,uni))
   scene.add(boat)
   return t=>{
@@ -127,7 +128,8 @@ export function floatingLeaves(world){
       }`,
     fragmentShader:`varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}`
   })
-  const obj=b.mesh(mat);obj.frustumCulled=false;obj.renderOrder=3
+  // Floating leaves carry their signed starting Z coordinate in this slot.
+  const obj=b.mesh(mat,{floatKind:true});obj.frustumCulled=false;obj.renderOrder=3
   world.scene.add(obj)
 }
 

@@ -6,7 +6,8 @@ import {woodland} from './woodland.js'
 import * as T from 'three'
 import {PI,clamp,max,min,Batch,tiles,cos,sin,mix,abs} from './geometry.js'
 import {makeWorld,halos} from './world.js'
-import {tower,bridges,pavilion,gate,buildSigns,deck,bridgeZ} from './architecture.js'
+import {buildSigns,deck,bridgeZ} from './architecture.js'
+import {workshop,architecture,unpack} from './assembly.js'
 import {background,banks,island,foliage,garden} from './scenery.js'
 import {axis,riverDistance,bridgeRise,riverLeft,riverRight,tingX} from './layout.js'
 import {city} from './city.js'
@@ -14,7 +15,12 @@ import {music} from './music.js'
 import {ferry,floatingLeaves,swallows} from './river.js'
 import {traffic} from './traffic.js'
 import {facadeTexture} from './facades.js'
+import {heritage} from './vantages.js'
 
+if(typeof document==='undefined') workshop()
+else start(document.currentScript?.textContent)
+
+function start(script){
 const el=id=>document.getElementById(id)
 const canvas=el('view')
 installMenus(menuInk)
@@ -23,13 +29,15 @@ function fail(msg){
   el('err').textContent=msg;el('err').hidden=false
 }
 requestAnimationFrame(async()=>{
+  const models=architecture(script)
+  script=null
   try{await prepareLettering()}catch(error){console.warn('Using system lettering',error)}
-  try{await init()}catch(e){
+  try{await init(models)}catch(e){
     console.error(e)
     fail('场景未能初始化，请使用支持 WebGL 2 的新版浏览器并开启硬件加速。')
   }
 })
-async function init(){
+async function init(models){
 let dirty=true
 const atlas=facadeTexture()
 const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'})
@@ -44,21 +52,23 @@ function collect(name,build,cell,vertices,indices){
   if(b.halos.length)scene.add(halos(b.halos,uni))
   if(b.signs.length)scene.add(buildSigns(b,uni))
 }
-collect('甲秀楼',tower,0,phone?517000:565000,phone?1770000:2050000)
-collect('浮玉桥',b=>{
-  bridges(b);pavilion(b,tingX,axis(tingX),deck,1.127,true);gate(b,riverLeft-1.4,axis(riverLeft))
-},17,phone?614000:645000,phone?1260000:1390000)
-collect('鳌矶',island,0,103000,231000)
-collect('庭树与柳',garden,0,180000,446000)
-collect('西湖路、翠微园与南明桥',banks,66,phone?1080000:1480000,phone?2470000:3440000)
-const buildings=new Batch(510000,1170000)
+collect('鳌矶',island,0,64000,148000)
+collect('庭树与柳',garden,0,60000,84000)
+collect('西湖路、翠微园与南明桥',banks,66,875000,1850000)
+const buildings=new Batch(474000,860000)
 city(buildings)
 const district=buildings.mesh(solid)
 district.name='南明河街区'
 sets.push(...tiles(district,117))
-world.bake(sets)
+for(const part of await models){
+  sets.push(...unpack(part,solid))
+  if(part.halos.length)scene.add(halos(part.halos,uni))
+  if(part.signs.length)scene.add(buildSigns(part,uni))
+}
+models=null
+await world.districtReady
+let finishShadows=world.bake(sets,foliage(world),phone)
 uni.atlas.value=await atlas
-foliage(world)
 woodland(world)
 const mountains=new Batch(phone?39000:70100,phone?212000:381000)
 background(mountains)
@@ -79,10 +89,10 @@ let bridgeSpot=0,refSpot=1
 // estimated from shared landmarks, then adjusted for clear sightlines.
 const photoPoses=[
   [-31.236,3.53,-55.872,1.002,4.621,-2.2,51.287],
-  [-27.81,67.7,149.55,-.14,31.94,-.03,40.73],
-  [19.41,8.74,199.31,-3.94,22.58,.53,16.337],
+  [-27.23,59.38,152.4,.7,29.76,-.03,40.73],
+  [23.68,8.21,199.31,-3.94,22.33,.53,16.337],
   [4.8,27.67,-67,-16,4.06,-3.72,43],
-  [-70.355,36.14,52.871,-15.64,11.461,-11.262,42.384],
+  [-74.56,30.12,52.88,-15.83,10.31,-11.262,42.384],
   [23.91,30.411,-49.2,-12.06,4.317,-6.778,54.23],
   [-50.25,2.015,56.474,-2.077,5.721,.351,35.435]
 ]
@@ -100,9 +110,16 @@ function presets(){
     [.34,15.44,10.25,-17.02,13.29,204,40.9],
     [.15,11.167,-17.87,55.11,4.89,-61.831,51.756]
   ]
+  const close=heritage[bridgeSpot-detail.length]
+  const portrait=clamp((1.341-camera.aspect)/.889)
+  const framed=close?.wide.map((val,i)=>mix(val,close.tall[i],portrait))
+  if(framed&&camera.aspect<.46){
+    // Retain the left and right eaves on very tall phone displays.
+    framed[6]=Math.min(106,2*Math.atan(Math.tan(framed[6]*PI/360)*.46/camera.aspect)*180/PI)
+  }
   return [
     view(-18.692-p*.81,6.818+p*2.298,61.376+p*16.914,-4.988+p*4.769,10.304,0,38.14+p*9.217),
-    fit(detail[bridgeSpot],0),
+    framed?view(...framed):fit(detail[bridgeSpot],0),
     refSpot===7?view(-14,123.18+p*93,.22,-14,0,-.15,45.918+p*18.5):fit(photoPoses[refSpot],refSpot===1?.071:.936)
   ]
 }
@@ -173,7 +190,11 @@ spots.forEach((b,i)=>b.onclick=()=>select(1,i))
 const locations=el('locations'),refButtons=[...locations.querySelectorAll('button')]
 refButtons.forEach((b,i)=>b.onclick=()=>select(2,i))
 function select(k,spot=k===2?1:0){
-  if(k===1)bridgeSpot=spot
+  if(k===1){
+    bridgeSpot=spot
+    const close=heritage[spot-(spots.length-heritage.length)]
+    if(close)chooseSky(close.blue?3:0)
+  }
   document.body.classList.toggle('aerial',k===2&&[1,7].includes(spot))
   if(k===2){
     refSpot=spot
@@ -264,18 +285,31 @@ canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{
 }
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*(e.deltaMode===1?.033:.0012),-.41,.41)))}
 canvas.ondblclick=()=>select(0)
-const names=['晴昼','暮色','月夜']
+const names=['晴昼','暮色','月夜','初灯']
 const icons=['<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',el('daylight').querySelector('svg').innerHTML,'<path d="M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15ZM18 3v6m-3-3h6"/>']
+icons.push('<path d="M3 19h18M5 16h14m-3 0a4 4 0 0 0-8 0m9-12v6m-3-3h6M6 6v4M4 8h4"/>')
 function chooseSky(k){
-  selected=k;skyTarget.set(0,0,0).setComponent(selected,1)
+  selected=k
+  if(k===3)skyTarget.set(.381,.064,.555)
+  else skyTarget.set(0,0,0).setComponent(selected,1)
   const b=el('daylight')
   b.querySelector('svg').innerHTML=icons[selected]
   caption(b.querySelector('.label'),names[selected])
-  b.title='切换至'+names[(selected+1)%3]+'（T）'
+  b.title='切换至'+names[(selected+1)%names.length]+'（T）'
   b.setAttribute('aria-label',names[selected]+'，'+b.title)
 }
 chooseSky(0)
-el('daylight').onclick=()=>chooseSky((selected+1)%3)
+el('daylight').onclick=()=>chooseSky((selected+1)%names.length)
+const incoming=new URLSearchParams(location.search).get('view')
+const start=heritage.findIndex(v=>v.slug===incoming)
+if(start>=0||incoming==='aerial'){
+  if(incoming==='aerial')select(2,1)
+  else select(1,spots.length-heritage.length+start)
+  pose=presets()[current];dest={...pose};move=null
+  phase.copy(skyTarget)
+  uni.blueHour.value=Number(selected===3)
+  details.hidden=locations.hidden=true
+}
 let toastTime
 function notify(t){
   clearTimeout(toastTime)
@@ -346,7 +380,8 @@ function cameraFloor(cx,cz){
   const nearTing=ease((6.242-Math.hypot(cx-tingX,cz-axis(tingX)))/1.878)
   const nearTower=26.656*ease((11.774-Math.hypot(cx,cz))/3.871)
   const platform=12.384*ease((9.242-abs(cx))/2.151)*ease((12.733-abs(cz+10.951))/3.149)
-  return max(1.923,bank,1.838+(4.112+bridgeRise(cx))*onBridge,13.41*nearTing,nearTower,platform)
+  const plaza=ease((cx+90.4)/6.3)*ease((-cx-57.831)/5.4)*ease((15.22-abs(cz))/6.44)
+  return max(1.923,mix(bank,5.421,plaza),1.838+(4.112+bridgeRise(cx))*onBridge,13.41*nearTing,nearTower,platform)
 }
 function updateCamera(dt){
   if(move){
@@ -398,9 +433,13 @@ function step(now){
   const dt=prev?min(.058,(now-prev)*.001):0
   elapsed+=dt
   boat(elapsed);birds(elapsed);drive(elapsed)
-  if(phase.distanceTo(skyTarget)>.001){
-    phase.lerp(skyTarget,1-Math.exp(-dt*4.3));dirty=true
-  }else phase.copy(skyTarget)
+  const blue=Number(selected===3)
+  if(phase.distanceTo(skyTarget)>.001||absDiff(uni.blueHour.value,blue)>.001){
+    const weight=1-Math.exp(-dt*4.3)
+    phase.lerp(skyTarget,weight)
+    uni.blueHour.value=mix(uni.blueHour.value,blue,weight)
+    dirty=true
+  }else{phase.copy(skyTarget);uni.blueHour.value=blue}
   updateCamera(dt)
   adapt(now);prev=now
   renderer.info.reset()
@@ -408,7 +447,11 @@ function step(now){
   if(frame===0){
     el('loader').hidden=true
     document.body.classList.add('ready')
-    requestAnimationFrame(()=>world.refine(uni.quality.value))
+    requestAnimationFrame(()=>{
+      world.refine(uni.quality.value)
+      finishShadows?.()
+      finishShadows=null
+    })
   }
   dirty=false;frame++
   requestAnimationFrame(step)
@@ -416,4 +459,5 @@ function step(now){
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('显卡连接暂时中断，正在等待恢复…')})
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 requestAnimationFrame(step)
+}
 }

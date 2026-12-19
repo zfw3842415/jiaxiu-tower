@@ -108,9 +108,10 @@ function waterfront(b,side,{tree,bush}){
     }
     if(distance>351)continue
     const dense=side<0&&(z< -10||z>39)
-    const n=Math.ceil(length/(dense?4.86:7.55))
+    const n=Math.ceil(length/(dense?5.86:8.31))
+    const stand=rng(Math.round((x-37)*2741+(z+9)*19861))
     for(let j=0;j<n;j++){
-      const u=(j+park(.251,.751))/n
+      const u=(j+stand(.07,.93))/n
       const [X,,Z]=q(u,0)
       const front=side>0&&X<44&&Z<20&&Z>-27
       const open=side<0&&abs(Z-axis(riverLeft))<27.782&&Z>-12.411&&X<-48
@@ -121,6 +122,8 @@ function waterfront(b,side,{tree,bush}){
       }
       if(front||abs(Z-302)<18&&X<36)continue
       let depth=lower+rand(2.19,4.51)
+      // Preserve the view from the riverside walk across the bend.
+      if(side>0&&Z>119&&Z<228)depth+=2.35
       const fits=d=>{
         const [x,,z]=q(u,d)
         return clearOfStreet(x,z,2.75)
@@ -128,11 +131,15 @@ function waterfront(b,side,{tree,bush}){
       while(depth>lower+1.25&&!fits(depth))depth-=.56
       if(!fits(depth))continue
       const [px,,pz]=q(u,depth,rim)
-      const willow=(j+Math.floor(distance))%6===0&&distance<136
-      tree(b,px,pz,rand(dense?1.621:1.227,dense?2.547:2.071),rim,willow)
-      if(dense&&distance<166&&j%2===0){
-        const [x1,,z1]=q(u+.127/n,lower+rand(4.81,6.917))
-        if(clearOfStreet(x1,z1,1.79))tree(b,x1,z1,rand(1.816,2.676),rim)
+      const willow=distance<151&&(side<0?Z< -30&&X> -40&&stand()<.101:Z<73&&stand()<.074)
+      const scale=stand(dense?1.674:1.008,dense?2.417:1.762)*(.999+.105*sin(X*.22+Z*.137))
+      if(willow){
+        const [wx,,wz]=q(u,lower+.73)
+        if(clearOfStreet(wx,wz,2.25))tree(b,wx,wz,stand(1.381,1.739),rim,true)
+      }else tree(b,px,pz,scale,rim)
+      if(dense&&distance<166&&stand()<(willow?.821:.528)){
+        const [x1,,z1]=q(u+.27/n,lower+stand(4.81,7.33))
+        if(clearOfStreet(x1,z1,2.057))tree(b,x1,z1,stand(1.589,2.494),rim)
       }
       if(distance<172){
         bush(b,px,rim+.694,pz,rand(1.082,1.705),0x456e2b,4)
@@ -175,6 +182,13 @@ function lamp(b,x,y,z,h=4.8){
 }
 // A street-level shopfront and pale concrete apartment floors with glazed bays,
 // air-conditioning units, roof parapets and rooftop service rooms.
+function windowBand(b,x,y,z,w,h,index,l=0,r=1,shade=1){
+  const k=b.count
+  for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]])
+    b.vertex([x+(u-.5)*w,y+v*h,z],[mix(l,r,u),1-v,shade],110+index)
+  b.indices(k,k+1,k+2,k,k+2,k+3)
+}
+
 function streetBlock(b,w,floors,style,north=true){
   const h=floors*2.99,d=rand(9.8,14.9),wall=[0xd2c6a8,0x9d937f,0xb9b7af,0xb78065,0xc6b593][style]
   const columns=Math.max(4,Math.round(w/2.979)),dx=w/columns
@@ -184,69 +198,106 @@ function streetBlock(b,w,floors,style,north=true){
   b.box(0,h+.37,0,w*.925,.276,d*.92,0x686664)
   b.box(.108*w,h+1.132,0,w*.39,2.1,d*.46,tint(wall,.936))
   b.box(.108*w,h+2.156,0,w*.41,.17,d*.488,concrete)
+  const variation=rng(Math.round(w*1489+style*31))
+  const residence=[[7,11,6],[10,6,7],[6,9,10],[8,11,9],[11,7,10]][style]
   for(let i=0;i<columns;i++){
     const x=(i+.5)*dx-w*.5
-    b.box(x,h/2,z+.078,dx-.043,h,.231,wall)
-    const awning=[0xa9462d,0x27605b,0x854137,0x3d4452,0xe2c89a][(i+style)%5]
+    const drift=variation(.926,1.075)
+    b.box(x,h/2,z+.078,dx-.043,h,.231,tint(wall,drift),18)
+    const shop=Math.floor(i/2),type=(style*4+shop*5+Math.round(w))%6
+    const awning=[0x943126,0x66432e,0x903d35,0x3d4452,0xa76d37,0x216055][type]
     b.box(x,1.347,z+.222,dx-.151,2.513,.128,base)
-    b.box(x,1.278,z+.31,dx-.391,2.212,.074,tint(0xf4bc6a,rand(.52,.91)),2)
-    b.box(x,1.299,z+.362,.077,2.3,.093,iron)
+    const open=rand(.52,.91)
+    const single=i===columns-1&&i%2===0
+    windowBand(b,x,.151,z+.326,dx-.048,2.328,type,single?.206:i%2*.5,single?.794:i%2*.5+.5,.89+open*.22)
+    b.box(x,1.301,z+.347,.069,2.326,.068,iron)
+    b.box(x-dx*.5,1.301,z+.327,.117,2.399,.093,iron)
+    b.box(x,.119,z+.358,dx-.019,.169,.583,concrete,10)
     b.box(x,2.74,z+.38,dx,.73,.388,north?awning:base)
     b.box(x,2.454,z+.612,dx,.061,.099,0xffcb74,1)
     b.box(x,3.159,z+.447,dx,.128,1.124,concrete)
+    if(type===0||type===2||type===4){
+      b.quad([x-dx*.5,2.337,z+1.289],[x+dx*.5,2.337,z+1.289],
+        [x+dx*.5,2.731,z+.596],[x-dx*.5,2.731,z+.596],tint(awning,1.061))
+      b.box(x,2.258,z+1.285,dx,.17,.033,awning)
+      b.beam([x+dx*.47,2.125,z+.446],[x+dx*.47,2.337,z+1.27],.023,.023,iron)
+    }
+    if(i%3===0){
+      b.pillar(x-dx*.439,3.126,z+.341,.058,h-2.964,0x747879,6)
+      for(let j=1;j<floors;j++)b.pillar(x-dx*.439,3.21*j,z+.341,.079,.079,concrete,6)
+    }
     for(let j=1;j<floors;j++){
       const y=j*2.99
       const glass=rand()>.59?tint(0xffd494,rand(.47,.989)):tint(0x526071,rand(.62,1.134))
       const bay=(i+style)%3===1
-      const Z=z+(bay?.811:.264),win=dx*(bay?.861:.737)
+      const Z=z+(bay?.811:.264)
       if(bay){
         b.box(x,y+1.391,z+.468,dx-.203,2.78,.621,tint(wall,.898))
         b.box(x,y+.16,z+.518,dx+.148,.187,.942,cream)
         b.box(x,y+.591,z+.803,dx-.249,.487,.161,tint(wall,.731))
       }
-      b.box(x,y+1.66,Z,win,1.674,.092,iron)
-      const k=glass[0]>.486?2:0
-      const lo=Z+.058
-      b.quad([x-win*.47,y+.921,lo],[x+win*.47,y+.921,lo],[x+win*.47,y+2.401,lo],[x-win*.47,y+2.401,lo],glass,k,tint(glass,.751))
-      for(const a of [-1,1])b.box(x+a*win*.157,y+1.647,Z+.065,.055,1.591,.051,0xada99c)
-      b.box(x,y+2.023,Z+.089,win,.052,.048,concrete)
+      const mark=residence[(Math.floor(i/3)+Math.floor(j/3))%3]
+      const part=i%3,reverse=(Math.floor(i/3)+j)%3===1
+      const u0=part/3,u1=(part+1)/3
+      const value=(.923+glass[1]*.215)*drift*variation(.902,1.085)
+      windowBand(b,x,y+.312,Z+.083,dx-.201,2.673,mark,reverse?1-u0:u0,reverse?1-u1:u1,value)
+      b.box(x,y+.36,Z+.079,dx-.079,.133,.158,cream)
+      b.box(x,y+2.921,Z+.105,dx-.044,.121,.261,tint(wall,.973))
+      b.box(x+dx*.464,y+1.644,Z+.075,.119,2.612,.134,tint(wall,.947))
       if(!bay&&rand()>.439){
         const ax=x+dx*.247
         b.box(ax,y+.58,Z+.154,.799,.441,.274,concrete)
         b.box(ax-.056,y+.58,Z+.305,.501,.319,.03,granite)
+        b.rod([ax-.058,y+.582,Z+.312],[ax-.058,y+.582,Z+.332],.149,.149,0x596168,8,0,true)
+        for(let r=-2;r<=2;r++)b.box(ax-.056,y+.58+r*.057,Z+.338,.356,.012,.013,concrete)
+        b.beam([ax+.396,y+.56,Z+.183],[ax+.458,y+1.113,Z+.134],.025,.025,cream)
       }
     }
     if(i%2===0)b.box(x,h+.864,1.113,1.376,1.338,.786,granite)
   }
   for(const s of [-1,1]){
-    b.box(s*w*.5,h*.5,0,.15,h,d,wall,7)
+    b.box(s*w*.5,h*.5,0,.15,h,d,tint(wall,.917),18)
+    for(const line of [-.79,.843]){
+      const x=s*(w*.5+.132)
+      b.rod([x,.106,z*line],[x,h,z*line],.071,.071,0x918f83,6,18)
+      for(let j=1;j<floors;j++)b.box(x,2.99*j,z*line,.189,.065,.182,iron)
+    }
     b.box(s*(w*.5-.19),h*.5,z+.237,.096,h,.09,0xbdbab1)
   }
 }
 function northBank(b,{tree,bush,house}){
   streets(b)
   // Xihu Road opens into the paved forecourt at the north end of Fuyu Bridge.
-  const square=[[-97,10],[-84,-12],[-66,-9],[-63,-5],[-63,7],[-66,12],[-91,12]]
-  cover(b,square,deck+.043,0xbdbab3,10)
-  for(let k=-4;k<=4;k++){
-    const x=-79+k*2.925
-    b.box(x,deck+.051,1.428,.064,.009,14.73,0x897e74)
-  }
-  for(const z of [-7.14,-5.62,6.411,8.11]){
-    b.box(-76.273,deck+.063,z,22.584,.022,.284,0x978e7e)
-    b.box(-76.273,deck+.061,z+.29,22.42,.021,.065,0x887768)
+  // The plaza is its own mesh so only its polished slabs receive the
+  // local reflection pass. End the parapet at the bridge's actual width.
+  const z0=axis(riverLeft)
+  for(const d of [-1,1]){
+    b.at(-63.243,deck+.043,z0+d*3.201,d>0?-PI/2:PI/2,1,()=>balustrade(b,0,d>0?3.697:1.906,0,0))
+    const z=d>0?6.837:-5.112
+    const length=d>0?3.675:4.698
+    b.at(-63.243,deck+.043,z,d>0?-2.45:2.43,1,()=>balustrade(b,0,length,0,0))
   }
   for(const i of [-1,1]){
     for(const x of [-81.13,-75.278,-69.012]){
-      const z=i*8.51+.371
+      const z=i*9.744+.429
       b.box(x,deck+.266,z,5.58,.416,1.91,concrete,10)
-      tree(b,x,z,1.13,deck+.382)
+      tree(b,x,z,x===-69.012?.79:.972,deck+.382)
       bush(b,x-1.233,deck+.832,z,.883,0x526823,4)
       bush(b,x+1.233,deck+.832,z,.811,0x5f822c,4)
     }
-    standard(b,-68.13,deck,i*4.92,0,1.08)
+    standard(b,-68.13,deck,i*6.861,0,.961)
   }
   // A street with shops on the far side of the plaza and gardens upstream.
+  const corner=[-87.85,10.26]
+  if(clearOfStreet(...corner,3.85)){
+    b.at(corner[0],deck,corner[1],-.054,1,()=>{
+      b.box(0,.279,0,5.67,.44,2.18,concrete,10)
+      b.box(0,.492,0,5.78,.086,2.315,cream,10)
+      b.box(0,.548,0,5.43,.074,2.03,0x645e46)
+      for(const x of [-2.04,-.674,.72,1.93])bush(b,x,.82,.16*Math.sin(x*7),.922,x<0?0x587039:0x516738,4)
+      tree(b,.37,-.13,.904,.5)
+    })
+  }
   for(const [x,z,w,n,c] of [[-89,-44,19,6,2],[-103,-23,28,7,3],[-116,-1,21,6,0],[-129,20,24,7,2],[-147,44,23,6,4],[-161,67,23,7,0]]){
     b.at(x,deck,z,1.02,1,()=>streetBlock(b,w,n,c))
   }

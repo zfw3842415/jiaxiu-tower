@@ -1,6 +1,28 @@
 // Cut on groups of eight beats from 南明晚渡. Each move runs continuously
 // across the whole shot. Light varies over the last bars of the piece.
 export const shotLength=480/76,shotCount=8
+// Four beats per shot in the companion close-up film. Use camera moves in
+// world metres, including the approach to the gate and the lateral track
+// across the gilded calligraphy. Never move a crop across a still.
+export const detailLength=240/76
+const details=[
+  [[-16.71,7.42,63.72,-3.74,10.11,0,35.98],[-24.86,6.38,53.76,-3.76,10.61,0,36.24]],
+  [[-83.64,6.29,-1.17,-64.71,7.13,-.09,42.74],[-79.78,5.94,.38,-64.69,7.87,.03,42.74]],
+  [[-74.72,6.71,2.24,-64.33,9.574,.24,35.67],[-73.97,6.34,-.57,-64.44,10.17,-.18,35.67]],
+  [[-25.29,6.52,-6.82,0,13.19,-.66,53.96],[-23.21,7.57,-1.73,0,13.74,.31,53.96]],
+  [[-11.02,12.61,12.18,-1.47,15.217,2.54,38.47],[-6.37,14.83,14.38,-1.07,15.76,2.37,38.47]],
+  [[-1.32,16.54,10.38,.063,16.72,2.76,31.22],[1.58,17.93,10.18,.17,16.91,2.71,31.22]],
+  [[11.47,28.71,33.82,-3.23,14.86,-1.23,42.96],[1.41,37.38,43.62,-4.67,13.81,-2.16,42.96]],
+  [[-36.19,4.17,41.57,-.14,10.82,.32,34.48],[-42.45,2.53,48.12,-.36,7.91,.36,35.04]]
+]
+export function detailPath(t){
+  const f=t/detailLength,i=Math.min(details.length-1,Math.floor(f+1e-10)),u=Math.max(0,f-i)
+  const s=u-.066*Math.sin(2*Math.PI*u)
+  const [a,b]=details[i]
+  const light=i===7?[.381,.064,.555,1]:i===6?[.76,.24,0]:[1,0,0]
+  return [a.map((v,k)=>v+(b[k]-v)*s),light]
+}
+
 export function cameraPath(t){
   const f=t/shotLength,i=Math.min(shotCount-1,Math.floor(f)),u=f-i
   const {sin,cos,PI}=Math

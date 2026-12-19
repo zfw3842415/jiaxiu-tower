@@ -57,7 +57,7 @@ try{
  await p.waitForFunction(()=>musicNode.context.state==='suspended')
  await p.locator('#music').click()
  await p.waitForFunction(()=>musicNode.context.state==='running')
- for(const title of ['暮色','月夜','晴昼']){
+ for(const title of ['暮色','月夜','初灯','晴昼']){
    await p.locator('#daylight').click()
    assert.equal(await p.locator('#daylight .label').textContent(),title)
    await p.waitForTimeout(350)
@@ -91,7 +91,7 @@ try{
  await p.screenshot({path:'qa/'+channel+'-river.png'})
  await p.keyboard.press('1')
  assert.equal(await p.locator('#models,#characters,#walk').count(),0)
- assert.equal(await p.locator('#details button').count(),6)
+ assert.equal(await p.locator('#details button').count(),12)
  await p.locator('#fullscreen').click()
  await p.waitForFunction(()=>Boolean(document.fullscreenElement))
  await p.keyboard.press('f')
@@ -130,5 +130,5 @@ try{
  await ctx.close()
  assert.deepEqual(external,[])
  assert.deepEqual(errors,[])
- console.log(channel,'offline OK | animation, soundtrack, three lighting modes, seven photo poses, overhead, river views, pointer/touch, detail lens, fullscreen, HQ and SD, 3840x2400 PNG',png.length)
+ console.log(channel,'offline OK | animation, soundtrack, four lighting modes, seven photo poses, overhead, river views, pointer/touch, detail lens, fullscreen, HQ and SD, 3840x2400 PNG',png.length)
 }finally{await browser.close()}

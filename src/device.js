@@ -5,10 +5,11 @@ export function identifyDevice({mobile,ua,touch,coarse,shortEdge}){
   if(touch&&coarse)return shortEdge<=600?'phone':'tablet'
   return 'desktop'
 }
-export const device=identifyDevice({
+const offThread=typeof document==='undefined'
+export const device=offThread?globalThis.name:identifyDevice({
   mobile:navigator.userAgentData?.mobile,ua:navigator.userAgent,
   touch:navigator.maxTouchPoints>0,coarse:matchMedia('(pointer:coarse)').matches,
   shortEdge:Math.min(screen.width||innerWidth,screen.height||innerHeight)
 })
 export const phone=device==='phone'
-document.body.dataset.device=device
+if(!offThread)document.body.dataset.device=device
