@@ -1,0 +1,88 @@
+{
+  "volumes": {
+    "tower": {
+      "origin": [
+        -8.32,
+        4.077,
+        -8.32
+      ],
+      "extent": [
+        16.64,
+        18.72,
+        16.64
+      ],
+      "dims": [
+        128,
+        144,
+        128
+      ],
+      "offset": 0
+    },
+    "gate": {
+      "origin": [
+        -67.76,
+        4.038,
+        -7.642999999999998
+      ],
+      "extent": [
+        6.08,
+        9.6,
+        15.2
+      ],
+      "dims": [
+        64,
+        128,
+        160
+      ],
+      "offset": 1152
+    },
+    "pavilion": {
+      "origin": [
+        -54.068,
+        3.799,
+        -5.746975127125753
+      ],
+      "extent": [
+        9.6,
+        12.8,
+        9.6
+      ],
+      "dims": [
+        64,
+        128,
+        64
+      ],
+      "offset": 1792
+    }
+  },
+  "size": 2048,
+  "rays": 36,
+  "rmse": 0.003612,
+  "statistics": {
+    "blender": "4.0.2",
+    "tower": {
+      "sampled": 2009214,
+      "mean": 0.804563,
+      "minimum": 0.000921,
+      "maximum": 1.0,
+      "triangles": 647298
+    },
+    "gate": {
+      "sampled": 982510,
+      "mean": 0.916695,
+      "minimum": 0.002548,
+      "maximum": 1.0,
+      "triangles": 191848
+    },
+    "pavilion": {
+      "sampled": 320939,
+      "mean": 0.885156,
+      "minimum": 0.001162,
+      "maximum": 1.0,
+      "triangles": 170859
+    }
+  },
+  "sha256": {
+    "visibility.webp": "bc1f2ce0c63b582372f600ce44f10e4ffec1bceb50ef1da1001cc5c6cdd4ff78"
+  }
+}
