@@ -1,13 +1,22 @@
 // Optional artwork regeneration on a machine with the original typefaces.
 // Normal builds and the deployed page use the checked-in, pre-rendered sheet.
-import {crc32,deflateSync,inflateSync} from 'node:zlib'
+import {saveInk} from './ink-png.mjs'
+import {labels,columns} from '../src/menu.js'
 import {chromium} from 'playwright-core'
-import {writeFile} from 'node:fs/promises'
 import {inscriptions} from '../src/inscriptions.js'
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
   const page=await browser.newPage()
-  const art=await page.evaluate(layout=>{
+  const art=await page.evaluate(({layout,labels,columns})=>{
+    function png(card,ink=[255,255,255],steps=255){
+      const {width,height}=card,data=card.getContext('2d').getImageData(0,0,width,height).data
+      const bytes=new Uint8Array((width+1)*height)
+      for(let y=0,j=3;y<height;y++)for(let i=0;i<width;i++,j+=4)
+        bytes[y*(width+1)+i+1]=Math.round(Math.round(data[j]*steps/255)*255/steps)
+      let raw=''
+      for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
+      return {width,height,ink,alpha:btoa(raw)}
+    }
     const sheet=document.createElement('canvas')
     sheet.width=1024;sheet.height=2828
     const c=sheet.getContext('2d')
@@ -36,7 +45,7 @@ try{
       c.restore()
     }
     for(const [text,rect] of Object.entries(layout))render(c,text,...rect)
-    output.lettering=sheet.toDataURL().split(',')[1]
+    output.lettering=png(sheet,undefined,31)
     for(const [name,text,w,h] of [['title','甲秀楼',900,300],['seal','贵阳',100,216],['loading','正在绘制甲秀楼…',1120,156]]){
       const card=document.createElement('canvas')
       card.width=w;card.height=h
@@ -49,23 +58,27 @@ try{
         const y=(h+m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2
         Array.from(text).forEach((ch,i)=>pen.fillText(ch,w*(i+.5)/text.length,y))
       }else render(pen,text,0,0,w,h)
-      output[name]=card.toDataURL().split(',')[1]
+      output[name]=png(card,{title:[255,243,214],seal:[255,241,201],loading:[255,222,158]}[name])
     }
+    const menu=document.createElement('canvas')
+    const step=60,line=72
+    menu.width=step*columns;menu.height=line*labels.length
+    const pen=menu.getContext('2d')
+    pen.fillStyle='white'
+    pen.font='58px STXingkai'
+    pen.textAlign='center';pen.textBaseline='middle'
+    labels.forEach((text,row)=>{
+      const m=pen.measureText(text)
+      const y=(row+.5)*line+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2
+      let x=0
+      for(const ch of text){
+        const w=ch===' '?step*.25:ch==='·'?step*.5:step
+        pen.fillText(ch,x+w/2,y,w*.97)
+        x+=w
+      }
+    })
+    output.menu=png(menu,undefined,31)
     return output
-  },inscriptions)
-  for(const [name,png] of Object.entries(art)){
-    // Recompress the canvas encoder's fast PNG stream without changing pixels.
-    const file=Buffer.from(png,'base64'),chunks=[],data=[]
-    for(let p=8;p<file.length;){
-      const size=file.readUInt32BE(p)+12
-      if(file.toString('ascii',p+4,p+8)==='IDAT')data.push(file.subarray(p+8,p+size-4))
-      else chunks.push(file.subarray(p,p+size))
-      p+=size
-    }
-    const compressed=deflateSync(inflateSync(Buffer.concat(data)),{level:9})
-    const body=Buffer.concat([Buffer.from('IDAT'),compressed])
-    const uint=n=>{const field=Buffer.alloc(4);field.writeUInt32BE(n);return field}
-    const end=chunks.pop()
-    await writeFile('src/'+name+'.png',Buffer.concat([file.subarray(0,8),...chunks,uint(compressed.length),body,uint(crc32(body)),end]))
-  }
+  },{layout:inscriptions,labels,columns})
+  for(const [name,data] of Object.entries(art))await saveInk(name,data)
 }finally{await browser.close()}

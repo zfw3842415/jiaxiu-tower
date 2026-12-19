@@ -60,7 +60,7 @@ nav hr{width:1px;height:17px;background:#ffdc9c52;border:none;margin:0 4px}
 body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.ready) #still{visibility:hidden}
 #toast{pointer-events:none;position:absolute;bottom:calc(var(--pad) + 80px);left:50%;transform:translateX(-50%);background:#111c30d4;padding:10px 19px;opacity:0;transition:opacity .28s;border-radius:20px;font-size:14px;white-space:nowrap}
 #toast.show{opacity:1}
-@media(max-width:1150px){#tips{display:none}nav button{padding:0 18px;font-size:15px}}
+@media(max-width:1420px){#tips{display:none}}
 @media(pointer:coarse){#tips>*{display:none}#tips .touch{display:block}}
 @media(max-width:790px){
  :root{--pad:18px}
@@ -83,7 +83,7 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
  #toast{bottom:calc(110px + env(safe-area-inset-bottom))}
 }
 @media(max-height:520px){:root{--pad:14px}header,.tools{top:12px}h1{font-size:38px}.en{display:none}#still{bottom:17px}}
-@media(min-width:791px) and (max-width:1320px){#tips{display:none}nav button{padding:0 16px}}
+@media(min-width:791px) and (max-width:1320px){nav button{padding:0 16px}}
 @media(max-width:790px){nav button{padding:0 9px;font-size:13px}}
 @media(max-width:620px){nav{border-radius:21px}nav button{width:22vw;min-width:0;height:55px;flex-direction:column;gap:4px;border-radius:18px;padding:0 1px;letter-spacing:0;font-size:clamp(11px,3.05vw,14px)}}
 :is(#details,#locations){position:absolute;left:var(--pad);top:clamp(140px,11vw,182px);border-radius:19px;padding:4px;display:grid;gap:2px;pointer-events:auto}
@@ -111,6 +111,40 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
 @media(max-width:620px){nav button{width:22vw}}
 @media(max-width:380px){.tools{gap:4px}.tools button,.tools .solo{width:32px;height:34px}h1{font-size:37px}}
 @media(max-width:340px){h1{font-size:34px}.en{letter-spacing:.12em}}
+@media(min-width:791px){
+  body[data-device=phone] .tools .label{display:none}
+  body[data-device=phone] .tools button{padding:0;width:39px;height:39px}
+}
+@media(max-height:520px){
+  nav{bottom:max(18px,env(safe-area-inset-bottom))}
+  #still{bottom:max(23px,env(safe-area-inset-bottom))}
+}
+@media(max-height:520px) and (max-width:690px){#still{bottom:calc(94px + env(safe-area-inset-bottom))}}
+/* A fixed phrase is masked in the current text colour so selected items
+   keep their dark ink on gold. Icon-only mobile controls remain compact. */
+@supports (mask-image:linear-gradient(black,black)) or (-webkit-mask-image:linear-gradient(black,black)){
+  .caption{display:block;position:relative;flex:none;width:var(--ink-width);height:1.2em;line-height:1.2;overflow:hidden;text-indent:-100vw;white-space:nowrap}
+  .caption::before{content:"";position:absolute;inset:0;background:currentColor;
+    -webkit-mask:var(--menu) 0 var(--ink-y)/var(--ink-size) no-repeat;
+    mask:var(--menu) 0 var(--ink-y)/var(--ink-size) no-repeat}
+  nav .caption{font-size:20px}
+  .tools .caption{font-size:17px}
+  :is(#locations,#details) .caption{font-size:17px}
+  #tips .caption{font-size:15px}
+  @media(max-width:1320px){nav .caption{font-size:18px}}
+  @media(max-width:790px),(max-height:520px){
+    nav .caption{font-size:clamp(14px,4.1vw,17px)}
+    :is(#locations,#details) .caption{font-size:clamp(14px,3.8vw,16px)}
+    :is(#locations,#details) button{padding:0 8px;height:31px}
+  }
+  @media(max-width:620px){
+    :is(#locations,#details){display:grid;grid-template-columns:repeat(3,1fr);width:calc(100vw - 36px)}
+    :is(#locations,#details) button{padding:0 2px;min-width:0}
+    #locations{grid-template-columns:repeat(4,1fr)}
+    #locations .caption{font-size:clamp(12px,3.74vw,16px)}
+  }
+  @media(forced-colors:active){.caption{width:auto;text-indent:0}.caption::before{display:none}}
+}
 </style>
 </head>
 <body>

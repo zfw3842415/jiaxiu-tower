@@ -1,3 +1,4 @@
+import {caption} from './menu.js'
 import {rng,PI,TAU,clamp} from './geometry.js'
 
 // 《南明晚渡》. Degrees are indexed into the pentatonic scale D E F# A B.
@@ -179,7 +180,7 @@ export function music(button,notify){
     button.setAttribute('aria-pressed',String(wanted))
     button.title=wanted?'暂停《南明晚渡》（M）':'播放《南明晚渡》（M）'
     button.setAttribute('aria-label',button.title)
-    label.textContent=wanted?'南明晚渡':'古风音乐'
+    caption(label,wanted?'南明晚渡':'古风音乐')
   }
   button.onclick=async()=>{
     clearTimeout(timer)
@@ -202,7 +203,7 @@ export function music(button,notify){
       }
       const resume=context.resume()
       if(!player){
-        label.textContent='调弦中…'
+        caption(label,'调弦中…')
         rendered??=score()
         const buffer=await rendered
         if(version!==token)return

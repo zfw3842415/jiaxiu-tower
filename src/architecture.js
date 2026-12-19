@@ -1,3 +1,4 @@
+import {phone} from './device.js'
 import * as T from 'three'
 import {deck,bridgeZ,supports,axis,bridgeRise,heading,tingX,riverLeft,riverRight} from './layout.js'
 import {archStone,revetment,paving,pierNose,parapet,postHead} from './masonry.js'
@@ -90,7 +91,6 @@ export function roof(b,y,outer,inner,rise,lift,{top=false,simple=false,lights=tr
       }
       for(let i=0;i<=count;i++){
         const u=i/count*2-1
-        const points=Array.from({length:steps+1},(_,j)=>pt(u,j/steps,.014))
         const c=tint(blend(tile,0x82948c,.226),rand(.768,1.184))
         const cap=(a,v)=>{
           const row=Math.round(v*courses*3),unit=row%3
@@ -99,12 +99,12 @@ export function roof(b,y,outer,inner,rise,lift,{top=false,simple=false,lights=tr
           const r=min(.058*(top?1-.564*h:1),.879*p[2]/count)*lip(v)
           return [p[0]+r*cos(a*PI),p[1]+r*sin(a*PI),p[2]]
         }
-        b.grid(6,3*courses,cap,(a,v)=>{
+        b.grid(phone?4:6,3*courses,cap,(a,v)=>{
           const n=Math.round(v*courses*3),j=Math.floor(n/3)
           const glaze=.982+.083*sin(j*34.716+i*15.772)+.049*cos(i*37.141+j*77.28)
           return tint(c,glaze*(n%3===0?.801:n%3===1?1.088:1))
         },11)
-        const [x,h,z]=points[0]
+        const [x,h,z]=pt(u,0,.014)
         ridgeRosette(b,x,h,z)
         if(i%2===0){
           const A=pt(u,0,-.287),B=pt(u,.55,-.29),mid=pt(u,.275,-.287)
@@ -390,7 +390,7 @@ export function buildSigns(b,uni){
   return group
 }
 function span(b,left,right){
-  const start=b.p.length,lights=b.halos.length,x=(left+right)/2
+  const start=b.count*3,lights=b.halos.length,x=(left+right)/2
   const width=5.08,r=4.21,rise=3.05,base=.24,high=left>0
   const arch=(t,d=0,z=width/2)=>[(r+d)*cos(PI*t),base+(rise+d)*sin(PI*t),z]
   archStone(b,arch,width*.5,deck)
@@ -433,7 +433,7 @@ function span(b,left,right){
     if(high)points[i+1]+=bridgeRise(X)*clamp((dy-.24)/3.58)
     points[i+2]=axis(X)+points[i+2]*1.305
   }
-  for(let k=start;k<b.p.length;k+=3)align(b.p,k)
+  for(let k=start;k<b.count*3;k+=3)align(b.p,k)
   for(let k=lights;k<b.halos.length;k++)align(b.halos[k],0)
 }
 
@@ -461,8 +461,8 @@ export function standard(b,x,y,z,a=0,s=1,festive=true){
       if(festive){
         b.pillar(v,2.267,0,.012,1.125,bronze,5)
         for(const h of [2.594,3.012]){
-          b.ball(v,h,0,.17,.173,.17,(u,t)=>blend(0xa41912,0xff471c,.46*pow(sin(PI*t),3)),16,8,4)
-          for(let k=0;k<8;k++){
+          b.ball(v,h,0,.17,.173,.17,(u,t)=>blend(0xa41912,0xff471c,.46*pow(sin(PI*t),3)),phone?12:16,phone?6:8,4)
+          for(let k=0;k<8;k+=phone?2:1){
             const theta=k*PI*.25
             const strand=[-.137,-.075,0,.075,.137].map(offset=>{
               const r=.173*Math.sqrt(1-(offset/.175)**2)

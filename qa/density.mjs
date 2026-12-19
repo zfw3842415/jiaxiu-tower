@@ -23,6 +23,10 @@ try{
       }
     })
     await p.goto(url)
+    assert.equal(await p.getAttribute('body','data-device'),mobile?'phone':'desktop')
+    assert.equal(await p.locator('button .caption').count(),21)
+    assert(await p.locator('.caption').evaluateAll(nodes=>nodes.every(n=>
+      getComputedStyle(n,'::before').maskImage.startsWith('url("data:image/png'))))
     const initial=await p.evaluate(()=>Array.from(document.querySelectorAll('h1 img,#loader img'),i=>
       [i.alt,i.src.startsWith('data:image/png;base64,'),i.complete,i.naturalWidth,i.offsetWidth>0]))
     assert.deepEqual(initial,[['甲秀楼',true,true,900,true],['贵阳',true,true,100,true],['正在绘制甲秀楼…',true,true,1120,true]])
@@ -46,6 +50,24 @@ try{
     assert.deepEqual(result.rect,[w,h])
     assert.deepEqual(result.buffer,[w*Math.max(2,dpr),h*Math.max(2,dpr)])
     assert(result.uiSpace>0,'The title and controls must not overlap')
+    if(mobile){
+      for(const [i,group] of [[1,'details'],[2,'locations']]){
+        await p.locator('[data-view="'+i+'"]').tap()
+        await p.waitForSelector('#'+group)
+        assert(await p.locator('#'+group+' .caption,nav .caption').evaluateAll(labels=>labels.every(el=>{
+          const box=el.getBoundingClientRect(),parent=el.parentNode.getBoundingClientRect()
+          return box.left>=parent.left-1&&box.right<=parent.right+1&&box.left>=0&&box.right<=innerWidth
+        })),group+' labels must fit on '+w)
+        if(w===426)await p.screenshot({path:'qa/menu-'+group+'.png'})
+      }
+      await p.setViewportSize({width:h,height:w})
+      assert.equal(await p.getAttribute('body','data-device'),'phone')
+      assert(await p.locator('.tools .label').first().isHidden())
+      assert(await p.evaluate(()=>{
+        const rect=s=>document.querySelector(s).getBoundingClientRect()
+        return rect('#locations').bottom<rect('nav').top&&rect('.tools').left>rect('header').right
+      }))
+    }
     assert.deepEqual(errors,[])
     await ctx.close()
   }

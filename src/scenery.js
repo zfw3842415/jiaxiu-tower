@@ -1,3 +1,5 @@
+import {phone} from './device.js'
+import {canopy} from './woodland.js'
 import {PI,TAU,cos,sin,mix,abs,pow,max,min,rand,pick,tint,blend,clamp,rng} from './geometry.js'
 import {riverLeft,riverRight,bridgeZ,deck,lantern,pavilion} from './architecture.js'
 import * as T from 'three'
@@ -9,7 +11,7 @@ const willowSeed=rng(382907)
 export function background(b){
   // Layered, irregular limestone ridgelines, visible through a veil of river mist.
   for(let layer=0;layer<4;layer++){
-    const n=1584,R=[1240,1070,923,785][layer],peaks=[],shape=rng(7808+layer*533)
+    const n=phone?880:1584,R=[1240,1070,923,785][layer],peaks=[],shape=rng(7808+layer*533)
     for(let i=0;i<49;i++){
       peaks.push([shape(0,TAU),shape(.022,.072),shape(.032,.084)])
     }
@@ -157,6 +159,13 @@ function bush(b,x,y,z,r,c,count=1){
 function tree(b,x,z,s,y=deck,willow=false,red=false){
   const bark=0x4b3b2e, color=pick(red?reds:greens)
   const large=s>1.33
+  const loc=b.xyz(x,y,z)
+  const distant=phone&&Math.hypot(loc[0],loc[2])>140
+  const clump=distant?(b,X,Y,Z,R,C,count)=>{
+    canopy(b.xyz(X,Y,Z),b.base[5]*R*(count>1?1.91:1.43),tint(C,1.05))
+    // Advance past the same procedural draws as the full canopy.
+    for(let n=0;n<186*count;n++)rand()
+  }:bush
   b.at(x,y,z,rand(0,TAU),s,()=>{
     b.rod([0,-.21,0],[.29,2.74,.14],.224,.123,bark,8,9)
     b.rod([.29,2.74,.14],[0,5.04,0],.132,.035,bark,6,9)
@@ -167,13 +176,13 @@ function tree(b,x,z,s,y=deck,willow=false,red=false){
       const split=[X*.57,2.621,Z*.61]
       b.rod([.18,1.58,.076],split,.107,.092,bark,6,9)
       b.rod(split,[X,Y,Z],.096,.031,bark,6,9)
-      for(const d of [-1,1]){
+      if(!distant)for(const d of [-1,1]){
         const end=[X+.85*d*cos(a),Y-.287,Z-.8*d*sin(a)]
         b.rod(split,end,.062,.024,bark,6,9)
         b.rod(end,[X+.31*d*cos(a),Y+.59,Z-.37*d*sin(a)],.027,.014,bark,5,9)
       }
-      bush(b,X,Y,Z,rand(1.04,1.487),tint(color,rand(.76,1.19)),willow?2:3)
-      if(large)bush(b,X*.793,Y-.934,Z*.793,rand(.996,1.52),tint(color,rand(.568,.91)),1)
+      clump(b,X,Y,Z,rand(1.04,1.487),tint(color,rand(.76,1.19)),willow?2:3)
+      if(large)clump(b,X*.793,Y-.934,Z*.793,rand(.996,1.52),tint(color,rand(.568,.91)),1)
       if(willow){
         for(let k=0;k<13;k++){
           const t=rand(-.85,.85)+a,w=rand(.65,1.64),l=rand(1.7,4.99)
@@ -187,18 +196,20 @@ function tree(b,x,z,s,y=deck,willow=false,red=false){
             const sway=twist*v*v+.044*sin(v*6.7+k)*v
             return [sx+offset*sin(t)+sway*cos(t),Y+.128-l*v,sz+offset*cos(t)-sway*sin(t)]
           }
-          b.grid(1,8,(u,v)=>{
+          const visible=!phone||k%3!==1
+          if(visible)b.grid(1,phone?6:8,(u,v)=>{
             const P=branch(v),w=.025*(u-.5)*(1.2-.91*v)
             P[0]+=w;P[2]+=w*.574
             return P
           },tint(c,.73),3)
           const n=Math.floor(7.368*l)+5
           for(let ii=0;ii<n;ii++){
+            if(!visible||(phone&&ii%3===1)){r();r();r();r();r();continue}
             const v=(ii+r(.02,.889))/n,[x1,y1,z1]=branch(v)
             const az=t+ii*2.571+lean*ii
             const dx=sin(az),dz=cos(az)
             const length=r(.138,.259)*(.96-v*.267)
-            const open=r(.347,.89),width=r(.015,.028)
+            const open=r(.347,.89),width=r(.015,.028)*(phone?1.38:1)
             const A=[x1,y1,z1],B=[x1+dx*length*open,y1-length,z1+dz*length*open]
             const mid=[x1+dx*length*open*.697,y1-length*.368,z1+dz*length*open*.697]
             const left=[mid[0]-dz*width,mid[1]+.016,mid[2]+dx*width]
@@ -210,7 +221,7 @@ function tree(b,x,z,s,y=deck,willow=false,red=false){
         }
       }
     }
-    bush(b,0,5.25,0,1.532,color,4)
+    clump(b,0,5.25,0,1.532,color,4)
   })
 }
 export function banks(b){

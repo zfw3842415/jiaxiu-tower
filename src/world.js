@@ -1,3 +1,4 @@
+import {phone,device} from './device.js'
 import {resolvePass} from './resolve.js'
 import * as T from 'three'
 import {facadeTexture} from './facades.js'
@@ -39,9 +40,10 @@ uniform sampler2D districtDepth;
 float streetSun(vec3 p) {
   vec3 q=(districtVP*vec4(p,1.)).xyz*.5+.5;
   if(any(greaterThan(abs(q.xy-.5),vec2(.498))))return 1.;
-  vec2 uv=q.xy*3072.-.5;
-  vec2 v=fract(uv),b=(floor(uv)+.5)/3072.;
-  float texel=1./3072.;
+  float dim=float(textureSize(districtDepth,0).x);
+  vec2 uv=q.xy*dim-.5;
+  vec2 v=fract(uv),b=(floor(uv)+.5)/dim;
+  float texel=1./dim;
   vec4 z=vec4(texture2D(districtDepth,b).r,texture2D(districtDepth,b+vec2(texel,0.)).r,
     texture2D(districtDepth,b+vec2(0.,texel)).r,texture2D(districtDepth,b+texel).r);
   vec4 l=step(vec4(q.z-.000312),z);
@@ -476,15 +478,16 @@ export function makeWorld(renderer){
   dome.name='云霞与月'; dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome)
   const sunCam=new T.OrthographicCamera(-54,54,48,-48,1,224)
   sunCam.position.copy(key).multiplyScalar(100); sunCam.lookAt(0,0,0);sunCam.updateMatrixWorld()
-  const size=matchMedia('(pointer:coarse)').matches?2048:3072
+  const size=device==='desktop'?3072:2048
   uni.shadowStep={value:1/size}
   const shadowMap=new T.WebGLRenderTarget(size,size,{depthTexture:new T.DepthTexture(size,size,T.UnsignedIntType)})
   uni.shadowVP={value:new T.Matrix4().multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse)}
   uni.occlusion={value:shadowMap.depthTexture}
-  uni.atlas={value:facadeTexture()}
+  uni.atlas={value:null}
   const farSun=new T.OrthographicCamera(-355,355,363,-363,1,1240)
   farSun.position.copy(key).multiplyScalar(616);farSun.lookAt(0,0,0);farSun.updateMatrixWorld()
-  const farMap=new T.WebGLRenderTarget(3072,3072,{depthTexture:new T.DepthTexture(3072,3072,T.UnsignedIntType)})
+  const farSize=phone?1536:3072
+  const farMap=new T.WebGLRenderTarget(farSize,farSize,{depthTexture:new T.DepthTexture(farSize,farSize,T.UnsignedIntType)})
   uni.districtVP={value:new T.Matrix4().multiplyMatrices(farSun.projectionMatrix,farSun.matrixWorldInverse)}
   uni.districtDepth={value:farMap.depthTexture}
   function bake(staticMeshes){
@@ -579,9 +582,19 @@ export function makeWorld(renderer){
     camera.aspect=w/h;camera.updateProjectionMatrix()
     const k=min(1,max(0,(1.36-w/h)/.92))
     uni.moonDir.value.set(.10+.127*k,.206+.057*k,-.9734+.036*k).normalize()
-    rt.setSize(max(360,min(2176,Math.round(w*.78))),max(300,min(1440,Math.round(h*.844))))
+    rt.setSize(max(360,min(phone?1408:2176,Math.round(w*.78))),max(300,min(phone?1152:1440,Math.round(h*.844))))
     direct.setSize(w,h);live.setSize(w,h);mirror.setSize(rt.width,rt.height);baked=false;canReuse=false
   }
+  // Queue shader compilation while the CPU prepares the city. Match the
+  // offscreen colour space and vertex attributes used in the real pass.
+  const sample=new T.Mesh(new T.BufferGeometry(),solid)
+  scene.add(sample)
+  renderer.setRenderTarget(rt)
+  renderer.compile(scene,camera)
+  renderer.setRenderTarget(null)
+  scene.remove(sample)
+  sample.geometry.dispose()
+  uni.atlas.value=facadeTexture()
   return {scene,camera,uni,phase,solid,bake,draw,resize}
 }
 

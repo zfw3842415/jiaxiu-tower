@@ -20,8 +20,13 @@ const identity = [0,0,0,1,0,1]
 
 // Accumulate colored triangles per moving object. The architecture needs just one draw call.
 export class Batch {
-  constructor(){
-    this.p=[]; this.c=[]; this.f=[]; this.i=[]; this.base=identity
+  constructor(capacity=4096,indexCapacity=capacity*3){
+    this.count=0;this.used=0
+    this.p=new Float32Array(capacity*3)
+    this.c=new Float32Array(capacity*3)
+    this.f=new Float32Array(capacity)
+    this.i=new Uint32Array(indexCapacity)
+    this.base=identity
     this.halos=[]; this.signs=[]
   }
   xyz(x,y,z){
@@ -40,34 +45,57 @@ export class Batch {
   sign(x,y,z,w,h,text,vertical=false){
     this.signs.push({p:this.xyz(x,y,z),a:Math.atan2(this.base[4],this.base[3]),w:w*this.base[5],h:h*this.base[5],text,vertical})
   }
+  grow(name){
+    const old=this[name],next=new old.constructor(Math.ceil(old.length*1.375))
+    next.set(old)
+    this[name]=next
+  }
   vertex(p,c,f){
-    const [x,y,z]=p, [a,b,d,k,l,s]=this.base
-    this.p.push(a+x*k+z*l,b+y*s,d+z*k-x*l)
-    this.c.push(...rgb(c)); this.f.push(f)
+    const n=this.count++,j=n*3,t=this.base
+    if(n>=this.f.length){this.grow('p');this.grow('c');this.grow('f')}
+    this.p[j]=t[0]+p[0]*t[3]+p[2]*t[4]
+    this.p[j+1]=t[1]+p[1]*t[5]
+    this.p[j+2]=t[2]+p[2]*t[3]-p[0]*t[4]
+    if(typeof c==='number'){
+      this.c[j]=((c>>16)&255)/255
+      this.c[j+1]=((c>>8)&255)/255
+      this.c[j+2]=(c&255)/255
+    }else{
+      this.c[j]=c[0];this.c[j+1]=c[1];this.c[j+2]=c[2]
+    }
+    this.f[n]=f
+  }
+  indices(a,b,c,d,e,f){
+    const k=this.used
+    if(k+6>this.i.length)this.grow('i')
+    this.i[k]=a;this.i[k+1]=b;this.i[k+2]=c
+    if(d===undefined){this.used=k+3;return}
+    this.i[k+3]=d;this.i[k+4]=e;this.i[k+5]=f
+    this.used=k+6
   }
   tri(a,b,c,col,f=0){
-    const n=this.f.length
+    const n=this.count
     this.vertex(a,col,f);this.vertex(b,col,f);this.vertex(c,col,f)
-    this.i.push(n,n+1,n+2)
+    this.indices(n,n+1,n+2)
   }
   quad(a,b,c,d,col,f=0,top=col){
-    const n=this.f.length
+    const n=this.count
     this.vertex(a,col,f); this.vertex(b,col,f); this.vertex(c,top,f);this.vertex(d,top,f)
-    this.i.push(n,n+1,n+2,n,n+2,n+3)
+    this.indices(n,n+1,n+2,n,n+2,n+3)
   }
   grid(nx,ny,fn,col,f=0){
     if(this.sampling){
       if(nx>=7)nx=Math.max(5,Math.ceil(nx*this.sampling))
       if(ny>=5)ny=Math.max(4,Math.ceil(ny*this.sampling))
     }
-    const n=this.f.length
+    const n=this.count
     for(let j=0;j<=ny;j++){
       for(let i=0;i<=nx;i++){
         const u=i/nx,v=j/ny
         this.vertex(fn(u,v),typeof col==='function'?col(u,v):col,f)
         if(i&&j){
           const e=n+j*(nx+1)+i
-          this.i.push(e-nx-2,e-nx-1,e,e-nx-2,e,e-1)
+          this.indices(e-nx-2,e-nx-1,e,e-nx-2,e,e-1)
         }
       }
     }
@@ -98,16 +126,16 @@ export class Batch {
     if(abs(axis.y)>.99) up.set(0,0,1);else up.set(0,1,0)
     across.crossVectors(up,axis).normalize()
     up.crossVectors(axis,across).normalize()
-    const start=this.f.length
+    const start=this.count
     for(let i=0;i<=n;i++){
-      const t=TAU*i/n
-      const dx=cos(t)*across.x+sin(t)*up.x,dy=cos(t)*across.y+sin(t)*up.y,dz=cos(t)*across.z+sin(t)*up.z
+      const t=TAU*i/n,co=cos(t),si=sin(t)
+      const dx=co*across.x+si*up.x,dy=co*across.y+si*up.y,dz=co*across.z+si*up.z
       this.vertex([a[0]+dx*r1,a[1]+dy*r1,a[2]+dz*r1],c,f)
       this.vertex([b[0]+dx*r2,b[1]+dy*r2,b[2]+dz*r2],c,f)
       if(i){
         const j=start+i*2
-        this.i.push(j-2,j,j+1,j-2,j+1,j-1)
-        if(caps&&i>1)this.i.push(start,j,j-2,start+1,j-1,j+1)
+        this.indices(j-2,j,j+1,j-2,j+1,j-1)
+        if(caps&&i>1)this.indices(start,j,j-2,start+1,j-1,j+1)
       }
     }
   }
@@ -122,10 +150,14 @@ export class Batch {
   }
   mesh(mat){
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(this.c,3))
-    g.setAttribute('kind',new T.Float32BufferAttribute(this.f,1))
-    g.setIndex(this.i);g.computeVertexNormals()
+    // Give Three.js views of the filled range without duplicating the mesh.
+    const n=this.count
+    g.setAttribute('position',new T.BufferAttribute(this.p.subarray(0,n*3),3))
+    g.setAttribute('color',new T.BufferAttribute(this.c.subarray(0,n*3),3))
+    g.setAttribute('kind',new T.BufferAttribute(this.f.subarray(0,n),1))
+    const idx=this.i.subarray(0,this.used)
+    g.setIndex(new T.BufferAttribute(n<65535?new Uint16Array(idx):idx,1))
+    g.computeVertexNormals()
     const mesh=new T.Mesh(g,mat)
     this.p=this.c=this.f=this.i=null
     return mesh

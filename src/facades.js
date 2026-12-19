@@ -1,3 +1,4 @@
+import {phone} from './device.js'
 import * as T from 'three'
 import {rng,clamp} from './geometry.js'
 
@@ -24,7 +25,7 @@ const styles=[
  [10,18,'#e5e2d9','#f6efe1','#98a8b1','bay']
 ]
 export function facadeTexture(){
-  const R=rng(784331),S=768,W=S*4
+  const R=rng(784331),S=phone?512:768,W=S*4
   const sheet=document.createElement('canvas')
   sheet.width=sheet.height=W
   const c=sheet.getContext('2d',{willReadFrequently:true})
@@ -169,11 +170,11 @@ export function facadeTexture(){
 // COLOR.rg holds continuous facade coordinates. The shader repeats a cell
 // only when the block is wider or taller than one atlas tile.
 export function facade(b,points,style,floors,bays,shading=1,offset=0){
-  const index=b.f.length
+  const index=b.count
   const [nx,ny]=styles[style]
   const w=bays/nx,h=floors/ny
   for(const [k,x,y] of [[0,0,h],[1,w,h],[2,w,0],[3,0,0]]){
     b.vertex(points[k],[x+offset/nx,y,shading],20+style)
   }
-  b.i.push(index,index+1,index+2,index,index+2,index+3)
+  b.indices(index,index+1,index+2,index,index+2,index+3)
 }

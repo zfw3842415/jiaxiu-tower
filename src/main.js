@@ -1,3 +1,6 @@
+import {installMenus,caption} from './menu.js'
+import menuInk from './menu.png'
+import {device,phone} from './device.js'
 import {prepareLettering} from './lettering.js'
 import {woodland} from './woodland.js'
 import * as T from 'three'
@@ -12,6 +15,7 @@ import {ferry,floatingLeaves,swallows} from './river.js'
 
 const el=id=>document.getElementById(id)
 const canvas=el('view')
+installMenus(menuInk)
 function fail(msg){
   el('loader').hidden=true;el('ui').hidden=true
   el('err').textContent=msg;el('err').hidden=false
@@ -28,21 +32,22 @@ const renderer=new T.WebGLRenderer({canvas,antialias:false,alpha:false,powerPref
 renderer.info.autoReset=false
 const world=makeWorld(renderer), {camera,scene,uni,phase,solid}=world
 const sets=[]
-function collect(name,build,cell=0){
-  const b=new Batch()
+// Capacity estimates avoid expanding and recopying millions of vertices.
+function collect(name,build,cell,vertices,indices){
+  const b=new Batch(vertices,indices)
   build(b)
   const m=b.mesh(solid);m.name=name;sets.push(...tiles(m,cell))
   if(b.halos.length)scene.add(halos(b.halos,uni))
   if(b.signs.length)scene.add(buildSigns(b,uni))
 }
-collect('甲秀楼',tower)
+collect('甲秀楼',tower,0,phone?517000:565000,phone?1770000:2050000)
 collect('浮玉桥',b=>{
   bridges(b);pavilion(b,tingX,axis(tingX),deck,1.127,true);gate(b,riverLeft-1.4,axis(riverLeft))
-},17)
-collect('鳌矶',island)
-collect('庭树与柳',garden)
-collect('西湖路、翠微园与南明桥',banks,66)
-const buildings=new Batch()
+},17,phone?614000:645000,phone?1260000:1390000)
+collect('鳌矶',island,0,103000,231000)
+collect('庭树与柳',garden,0,180000,446000)
+collect('西湖路、翠微园与南明桥',banks,66,phone?1080000:1480000,phone?2470000:3440000)
+const buildings=new Batch(510000,1170000)
 city(buildings)
 const district=buildings.mesh(solid)
 district.name='南明河街区'
@@ -50,7 +55,7 @@ sets.push(...tiles(district,117))
 world.bake(sets)
 foliage(world)
 woodland(world)
-const mountains=new Batch()
+const mountains=new Batch(phone?39000:70100,phone?212000:381000)
 background(mountains)
 scene.add(...tiles(mountains.mesh(solid),416))
 scene.traverse(obj=>{
@@ -98,7 +103,7 @@ function presets(){
 }
 let current=0,pose,dest,move=null,tour=false,turn=0,isHome=true,dirty=true
 let selected=0, skyTarget=new T.Vector3(1,0,0)
-const touch=matchMedia('(pointer:coarse)').matches
+const touch=device!=='desktop'
 const gl=renderer.getContext(),maxSide=min(6144,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),renderer.capabilities.maxTextureSize)
 const budget=touch?4480000:8847360
 let ultra=true
@@ -117,7 +122,7 @@ window.addEventListener('resize',reshape)
 const resolution=el('resolution')
 resolution.onclick=()=>{
   ultra=!ultra
-  resolution.querySelector('.label').textContent=ultra?'超清':'流畅'
+  caption(resolution.querySelector('.label'),ultra?'超清':'流畅')
   resolution.querySelector('b').textContent=ultra?'HQ':'SD'
   resolution.setAttribute('aria-pressed',String(ultra))
   resolution.title=ultra?'切换为流畅画质（Q）':'切换为超清画质（Q）'
@@ -232,7 +237,7 @@ function chooseSky(k){
   selected=k;skyTarget.set(0,0,0).setComponent(selected,1)
   const b=el('daylight')
   b.querySelector('svg').innerHTML=icons[selected]
-  b.querySelector('.label').textContent=names[selected]
+  caption(b.querySelector('.label'),names[selected])
   b.title='切换至'+names[(selected+1)%3]+'（T）'
   b.setAttribute('aria-label',names[selected]+'，'+b.title)
 }
