@@ -11,6 +11,10 @@ on:
       - 'src/gate.js'
       - 'src/architecture.js'
       - 'src/masonry.js'
+      - 'src/ornaments.js'
+      - 'src/lettering.png'
+      - 'materials/carvings.json'
+      - 'materials/patina.webp'
 permissions:
   contents: write
 jobs:

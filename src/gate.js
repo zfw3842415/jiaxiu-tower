@@ -1,4 +1,4 @@
-import {abs,PI,clamp} from './geometry.js'
+import {abs,PI,clamp,tint} from './geometry.js'
 import {sweep} from './atelier.js'
 import {relief,carving} from './ornaments.js'
 import {tileFace} from './roofcraft.js'
@@ -10,14 +10,31 @@ const marble=0xe1dfd7,granite=0xbfbdb5,cloud=0xd5d3c8,offwhite=0xede9de,
 
 // Four stone uprights on stepped plinths, each guarded by a projecting
 // cloud scroll and a small carved mask on the front and back.
+function cutBlock(b,x,y,s,h,depth,col){
+  const a=s*.5,d=depth*.5,c=Math.min(h*.146,.018)
+  const outline=[[-a+c,d],[a-c,d],[a,d-c],[a,-d+c],[a-c,-d],[-a+c,-d],[-a,-d+c],[-a,d-c]]
+  const pt=(j,level,k=0)=>{
+    const [u,v]=outline[j]
+    return [x+u*(1-k/a),y+level,v*(1-k/d)]
+  }
+  const m=h*.5
+  for(let j=0;j<8;j++){
+    const k=(j+1)%8
+    b.quad(pt(j,-m+c),pt(k,-m+c),pt(k,m-c),pt(j,m-c),col,10)
+    b.quad(pt(j,m-c),pt(k,m-c),pt(k,m,c),pt(j,m,c),tint(col,1.032),10)
+    b.quad(pt(j,-m,c),pt(k,-m,c),pt(k,-m+c),pt(j,-m+c),tint(col,.858),10)
+    b.tri([x,y+m,0],pt(j,m,c),pt(k,m,c),col,10)
+    b.tri([x,y-m,0],pt(k,-m,c),pt(j,-m,c),col,10)
+  }
+}
 function pier(b,x,height,inside){
   const w=inside?.412:.355
-  b.box(x,height/2,0,w,height,w,marble,10)
+  cutBlock(b,x,height/2,w,height,w,marble)
   for(const [y,h,s,depth,col] of [[.057,.119,1.02,1.357,granite],[.15,.108,1.057,1.381,cloud],
     [.298,.216,.929,1.26,cloud],[.548,.419,.873,1.197,granite],
     [.763,.089,.952,1.298,offwhite],[.848,.108,.997,1.344,cloud],[.931,.064,1.024,1.394,marble],
     [1.023,.139,.66,.93,marble],[1.126,.082,.626,.84,offwhite],[1.214,.138,.556,.806,cloud]]){
-    b.box(x,y,0,s,h,depth,col,10)
+    cutBlock(b,x,y,s,h,depth,col)
   }
   for(const dir of [-1,1])b.at(x,0,0,dir>0?0:PI,1,()=>{
     relief(b,'knots',0,.546,.601,.847,.363,'stone',.939)
@@ -37,7 +54,11 @@ function pier(b,x,height,inside){
       })
     }
     carving(b,'lion',0,1.631,.443,.403,.412,.207,marble)
-    for(const h of [1.296,2.265])b.box(0,h,0,w+.011,.023,w+.017,granite,10)
+    for(const h of [1.296,2.265])b.box(0,h,w/2+.002,w+.006,.014,.007,granite,10)
+    for(const h of [.801,.865]){
+      for(let i=-6;i<=6;i++)b.box(i*.071,h,.675,.009,.065,.008,granite,10)
+      for(let i=-8;i<=8;i++)b.box(.5,h,i*.077,.007,.065,.007,granite,10)
+    }
   })
 }
 
@@ -134,13 +155,13 @@ function smallRoof(b,x,y,r,depth,rise,lift,layer,turn=0){
           if(wing&&at<.7)continue
           const v=.5+d*.5*at
           const [px,py]=ridge(v,.053)
-          carving(b,'scroll',px-d*.032,py+.248*s,0,.474*s*d,.526*s,.161*s,ochre)
+          carving(b,'scroll',px-d*.019,py+.301*s,0,.469*s*d,.566*s,.163*s,ochre)
         }
       }
       const wire=t=>{
         const u=t*2-1
         const dist=wing?u:abs(u)
-        const h=.292+.427*Math.exp(-((dist-.958)**2)/.017)+.231*Math.exp(-((dist-.55)**2)/.011)
+        const h=.292+.476*Math.exp(-((dist-.958)**2)/.019)+.263*Math.exp(-((dist-.55)**2)/.011)
         return ridge(t,h)
       }
       sweep(b,wire,.006,lead,0,4,57)

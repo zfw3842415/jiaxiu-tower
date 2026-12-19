@@ -7,7 +7,9 @@ import {paintLettering} from './lettering.js'
 import {sweep} from './atelier.js'
 import {hipRoof} from './roofcraft.js'
 export {tower} from './tower.js'
-import {PI,TAU,cos,sin,mix,abs,clamp,pow,max,min,rand,pick,tint,blend} from './geometry.js'
+import {PI,TAU,cos,sin,mix,abs,clamp,pow,max,min,rng,pick,tint,blend} from './geometry.js'
+
+const rand=rng(1598)
 
 const cinnabar=0x642e26,railRed=0x572524,verm=0x963621,walnut=0x382526,
       bronze=0xac6c30,gold=0xf5ba5d,teal=0x293e3b,agate=0x3c5650,jade=0x263a3f,
@@ -207,18 +209,32 @@ export function buildSigns(b,uni){
       }
       const tex=new T.CanvasTexture(cn);tex.anisotropy=8
       const mat=new T.ShaderMaterial({
-        uniforms:{board:{value:tex},phase:uni.phase,art:{value:pattern?1:0},noiseMap:uni.noiseMap},
-        vertexShader:'varying vec2 uvV;void main(){uvV=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-        fragmentShader:`varying vec2 uvV;uniform sampler2D board,noiseMap;uniform vec3 phase;uniform float art;
+          uniforms:{board:{value:tex},phase:uni.phase,key:uni.key,art:{value:pattern?1:0},noiseMap:uni.noiseMap},
+          vertexShader:'varying vec2 uvV;varying vec3 pos;void main(){uvV=uv;pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}',
+          fragmentShader:`varying vec2 uvV;varying vec3 pos;uniform sampler2D board,noiseMap;uniform vec3 phase,key;uniform float art;
         void main(){
           vec3 c=texture2D(board,uvV).rgb;
-          float gilding=smoothstep(.31,.87,c.r);
+            float gilding=(1.-art)*smoothstep(.322,.712,c.r);
           float fleck=texture2D(noiseMap,uvV*vec2(1.96,.98)).r;
           vec2 st=min(uvV,1.-uvV);
           float edge=smoothstep(.0,.09,min(st.x*1.91,st.y));
           vec3 lit=mix(vec3(.962,.974,.982),vec3(.694,.674,.653),art);
           lit+=phase.y*vec3(.13,.04,-.09)+phase.z*vec3(.112,-.093,-.218);
           lit*=.811+.189*edge+(.11+.14*gilding)*(fleck-.5);
+            if(art<.5){
+              vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
+              vec3 across=vec3(normal.z,0.,-normal.x);
+              vec2 du=vec2(.0025,0.),dv=vec2(0.,.0064);
+              float dx=texture2D(board,uvV-du).r-texture2D(board,uvV+du).r;
+              float dy=texture2D(board,uvV-dv).r-texture2D(board,uvV+dv).r;
+              vec3 N=normalize(normal+across*(1.283*dx+.14*(fleck-.5))+vec3(0.,1.317*dy,0.));
+              vec3 eye=normalize(cameraPosition-pos);
+              float shine=pow(max(0.,dot(N,normalize(eye+key))),18.);
+              float foil=texture2D(noiseMap,uvV*vec2(12.86,4.8)).r;
+              c*=1.+gilding*(.284*(foil-.5)+.186*(fleck-.5)-.1+.29*dy-.14*dx);
+              c+=gilding*vec3(.41,.394,.266)*shine*(.814+.42*foil);
+              c+=vec3(.19,.26,.351)*(1.-gilding)*pow(1.-max(.0,dot(normal,eye)),3.)*phase.x;
+            }
           gl_FragColor=vec4(c*lit+gilding*vec3(.114,.079,.031)*(phase.y+phase.z),1.);
         }`})
       sheets.set(text,{mat,position:[],uv:[],index:[]})

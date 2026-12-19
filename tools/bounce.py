@@ -17,7 +17,7 @@ cache = Path('qa/bake')
 output = Path('materials')
 spec = json.loads((cache/'assembly.json').read_text())
 side = 2048
-nrays = 36
+nrays = 54
 
 
 def pack():
@@ -71,9 +71,70 @@ def packed(filename):
 decoration = packed(output/'carvings.webp')
 decoration.colorspace_settings.name = 'Non-Color'
 inscriptions = packed('src/lettering.png')
+weather = packed(output/'patina.webp')
+weather.colorspace_settings.name = 'Non-Color'
 
 
-def shader(title, rough=.61, metal=0., mode='', alpha=False, lamp=False):
+def finish(nt, bs, ink, material):
+    """Share the web finish atlas, mirrored within each guarded quadrant."""
+    col, row, mean, scale, amount = {
+        'tile': (0, 0, .405, 1.81, .006),
+        'clay': (1, 0, .332, 1.56, .009),
+        'timber': (0, 1, .26, 1.08, .004),
+        'lime': (1, 1, .682, .864, .012),
+    }[material]
+    link = nt.links.new
+    def add(kind, x, y, op=None):
+        n = nt.nodes.new('ShaderNode'+kind)
+        n.location = (x,y)
+        if op:
+            n.operation = op
+        return n
+    coords=add('TexCoord',-1750,0)
+    uv=add('CombineXYZ',-950,0)
+    axes=[(.991,.977,.127),(-.151,.229,1.)]
+    if material=='tile':
+        axes=[(.951,.078,.268),(.127,.988,.275)]
+    for j,axis in enumerate(axes):
+        y=50-j*260
+        dot=add('VectorMath',-1530,y,'DOT_PRODUCT')
+        link(coords.outputs['Object'],dot.inputs[0])
+        dot.inputs[1].default_value=tuple(scale*a for a in axis)
+        repeat=add('Math',-1330,y,'PINGPONG')
+        repeat.inputs[1].default_value=1.
+        link(dot.outputs['Value'],repeat.inputs[0])
+        guard=add('Math',-1140,y,'MULTIPLY_ADD')
+        guard.inputs[1].default_value=.47
+        guard.inputs[2].default_value=.015+.5*(col if j==0 else 1-row)
+        link(repeat.outputs[0],guard.inputs[0])
+        link(guard.outputs[0],uv.inputs[j])
+    tex=add('TexImage',-773,0)
+    tex.image=weather
+    link(uv.outputs[0],tex.inputs['Vector'])
+    grain=add('RGBToBW',-497,-35)
+    link(tex.outputs['Color'],grain.inputs[0])
+    ink.location=(-481,412)
+    factor=add('Math',-315,150,'MULTIPLY_ADD')
+    gain=1.79 if material=='lime' else 1.36
+    factor.inputs[1].default_value=gain
+    factor.inputs[2].default_value=1-mean*gain
+    link(grain.outputs[0],factor.inputs[0])
+    pigment=add('MixRGB',-104,331)
+    pigment.blend_type='MULTIPLY'
+    pigment.inputs[0].default_value=1.
+    link(ink.outputs['Color'],pigment.inputs[1])
+    link(factor.outputs[0],pigment.inputs[2])
+    link(pigment.outputs[0],bs.inputs['Base Color'])
+    bump=add('Bump',-109,-104)
+    bump.inputs['Strength'].default_value=.397
+    bump.inputs['Distance'].default_value=amount
+    link(grain.outputs[0],bump.inputs['Height'])
+    link(bump.outputs['Normal'],bs.inputs['Normal'])
+    bs.location=(121,196)
+    nt.nodes['Material Output'].location=(484,196)
+
+
+def shader(title, rough=.61, metal=0., mode='', alpha=False, lamp=False, surface=None):
     mat = bpy.data.materials.new(title)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -85,6 +146,8 @@ def shader(title, rough=.61, metal=0., mode='', alpha=False, lamp=False):
     node.layer_name = 'Pigment'
     node.location = (-370, 215)
     link(node.outputs['Color'], bs.inputs['Base Color'])
+    if surface:
+        finish(nt,bs,node,surface)
     if lamp:
         link(node.outputs['Color'], bs.inputs['Emission Color'])
         bs.inputs['Emission Strength'].default_value = 1.09
@@ -114,9 +177,10 @@ def shader(title, rough=.61, metal=0., mode='', alpha=False, lamp=False):
 
 
 palette = {
-    '结构': shader('朱漆与木构', .57),
-    '石材': shader('石灰岩与灰浆', .76),
-    '瓦作': shader('旧绿釉', .375),
+    '结构': shader('朱漆与木构', .57, surface='timber'),
+    '石材': shader('石灰岩与灰浆', .76, surface='lime'),
+    '瓦作': shader('旧绿釉', .375, surface='tile'),
+    '陶脊': shader('红陶与脊饰', .486, surface='clay'),
     '门窗': shader('玻璃与背板', .265, .091),
     '灯火': shader('丝绢与灯具', .47, lamp=True),
     '雕花': shader('透雕与瓦当', .53, mode='relief', alpha=True),
@@ -138,6 +202,9 @@ def mesh(collection, name, pos, tris, c, kind, uv=None):
     data.polygons.add(len(idx)//3)
     data.polygons.foreach_set('loop_start', np.arange(0, len(idx), 3, dtype=np.int32))
     data.update(calc_edges=True)
+    # The export already splits hard edges for every pier, beam and facet.
+    # Keep the shared vertex normals on the curved tiles and lion masks.
+    data.polygons.foreach_set('use_smooth', np.ones(len(idx)//3, np.bool_))
     colors = np.ones((len(c), 4), np.float32)
     colors[:, :3] = np.clip(c, 0, 1)**2.2
     attr = data.color_attributes.new('Pigment', 'BYTE_COLOR', 'POINT')
@@ -185,7 +252,9 @@ def assemble(part):
     pos, color, kind, tris = read_part(part)
     code = kind[tris[:, 0]].astype('i')
     classes = np.full(len(tris), '结构', dtype='<U3')
-    for title, values in [('石材',[8,10,12,18]), ('瓦作',[11]), ('门窗',[2]), ('灯火',[1,19]),
+    red,green,blue=color[tris[:,0]].T
+    classes[(code==0)&(red>.451)&(red>1.28*green)&(green>.232)&(blue<.42)]='陶脊'
+    for title, values in [('石材',[8,10,12,18,108,109]), ('瓦作',[11]), ('门窗',[2]), ('灯火',[1,19]),
                           ('雕花',[101,102,103,104,107]), ('纹样',[100,105,106])]:
         classes[np.isin(code, values)]=title
     values = {100:[.867,.841,.804], 101:[.908,.871,.808], 102:[.194,.126,.106],
@@ -205,6 +274,9 @@ def assemble(part):
             ids, local=np.unique(part_tris.ravel(),return_inverse=True)
             marks=color[ids]
             uv=None
+            if role=='石材':
+                lion=kind[ids]>107
+                marks[lion]=np.float32([.881,.862,.829])*(.637+.354*marks[lion,2:3])
             if role in ('雕花','纹样'):
                 uv=marks[:, :2].copy()
                 for n,tint in values.items():
@@ -214,7 +286,7 @@ def assemble(part):
     print('Assembled', key, len(tris),'nondegenerate faces', flush=True)
     # Openwork and painted details already have local AO in carvings.webp.
     # Exclude those rectangles from the spatial cast so openings stay clear.
-    return pos, tris[code<100]
+    return pos, tris[(code<100)|(code>107)]
 
 
 def save():
@@ -227,7 +299,9 @@ def save():
     obj.rotation_euler=Vector((.79,.49,-.93)).to_track_quat('-Z','Y').to_euler()
     for label,eye,aim,lens in [('临水观楼',(-40.827,-44.813,3.07),(0.,0.,11.5),45),
                                 ('牌坊',(-82.,0.,5.9),(-64.7,0.,7.29),31),
-                                ('飞檐',(-10.,-15.4,13.5),(0.,-1.4,16.33),35)]:
+                                ('飞檐',(-10.,-15.4,13.5),(0.,-1.4,16.33),35),
+                                ('寿纹花窗',(-24.9,4.55,5.764),(0.,-.91,13.712),28),
+                                ('卷脊石雕',(-76.86,-.19,5.573),(-64.717,.05,9.692),31)]:
         cam=bpy.data.cameras.new(label)
         cam.lens=lens
         obj=bpy.data.objects.new(label,cam)

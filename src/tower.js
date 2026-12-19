@@ -191,12 +191,14 @@ function soffit(b,level,r,y){
   // Low amber transom band with closely spaced dark rafters. The interior
   // of the eave is deliberately a separate painted surface.
   const n=[28,25,17][level],front=r+.142,z=front+.544
-  b.box(0,y-.572,front,2*r+.346,.557,.146,0xb77936,4)
+  b.box(0,y-.572,front,2*r+.346,.557,.146,0xb57835,4)
+  const soffitPoint=(x,v)=>[x*(1+v*.088),y-.728+.402*v,front+.094+v*(z-front-.094)]
+  b.quad(soffitPoint(-r,0),soffitPoint(r,0),soffitPoint(r,1),soffitPoint(-r,1),0xb6762c,4,0xd39641)
   for(let i=0;i<=n;i++){
     const x=r*(i*2/n-1)
     b.box(x,y-.567,front+.087,.039,.603,.072,dark)
-    b.beam([x,y-.754,front+.116],[x*1.088,y-.331,z],.048,.062,brown)
-    b.quad([x,y-.767,front+.09],[x+.18,y-.767,front+.09],[x*1.088+.18,y-.361,z],[x*1.088,y-.361,z],0xc48740,4)
+    b.beam([x,y-.754,front+.116],[x*1.088,y-.357,z],.049,.077,brown)
+    b.box(x*1.088,y-.361,z+.044,.059,.084,.097,oak)
   }
   for(const d of [-1,1]){
     b.box(d*r,y-.552,front,.221,.69,.49,black)

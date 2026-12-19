@@ -3,50 +3,52 @@ import {PI,TAU,cos,sin,mix,abs,clamp,pow,max,min,tint,blend} from './geometry.js
 import {sweep} from './atelier.js'
 import {relief} from './ornaments.js'
 
-const jade=0x526e63,deep=0x25302e,umber=0x371f1b,russet=0x914729,patina=0x795135,
-      clay=0xac663c,stone=0xd9ba79,brass=0xb68452,metal=0x443432,lead=0x352d29
+const jade=0x49615d,deep=0x192528,umber=0x371f1b,russet=0x793522,patina=0x774b35,
+      clay=0x9f5839,stone=0xd3b887,brass=0xad7953,metal=0x41302c,lead=0x352d29
 
 // Tiles run down the slope. The triangular courses stop at the hip instead
 // of converging into a single vertex behind the finial.
 export function tileFace(b,{r,point,cut,run,kind='tower'}){
   const small=kind==='gate',pavilion=kind==='pavilion'
   const n=2*Math.round(r/(small?.187:pavilion?.198:.235))
-  const pitch=2*r/n,rad=pitch*.262
+  const pitch=2*r/n,rad=pitch*.245
   const cols=phone?4:6,groups=Math.ceil(run/(small?.199:.294))
-  const color=small?0x62786f:pavilion?0x456256:0x456459
+  const color=small?0x5b706b:pavilion?0x355449:0x3b584f
   for(let i=0;i<=n;i++){
     const x=(i-n/2)*pitch,end=cut(x)
     if(end<.004)continue
     const count=max(1,Math.ceil(groups*end)),m=3*count
-    const glaze=tint(color,.936+.089*sin(17.81*i+r)+.047*cos(35.27*i+run))
+    const glaze=tint(color,.953+.105*sin(17.81*i+r)+.066*cos(35.27*i+run))
+    const seam=g=>g>0&&g<groups?.063*sin(i*4.68+g*1.33)+.046*cos(i*2.52+g*9.3):0
     const M=(a,t)=>{
       const step=Math.round(t*m),k=step%3
-      const v=min(end,(Math.floor(step/3)+[0,.069,.599][k])/groups)
-      const radius=rad*(k===0?.918:k===1?1.058:.996)
+      const g=Math.floor(step/3)
+      const v=min(end,(g+[0,.054,.561][k]+seam(g))/groups)
+      const radius=rad*(k===0?.889:k===1?1.099:.986)*(1+.035*sin(36*g+2.57*i))
       const [X,Y,Z]=point(x,v)
       return [X+cos(PI*a)*radius,Y+.019+sin(PI*a)*radius,Z]
     }
     b.grid(cols,m,M,(a,t)=>{
       const j=Math.round(t*m),g=Math.floor(j/3)
       const value=.847+.274*sin(PI*a)+.066*sin(g*2.48+i*3.472)+.071*cos(i*5.46+g*6.615)
-      return tint(glaze,value*[.736,1.127,.973][j%3])
+      return tint(glaze,value*[.553,1.105,.934][j%3])
     },11)
     const [X,Y,Z]=point(x,0),tip=small?.059:.095
     b.rod([X,Y+.012,Z-.013],[X,Y-.018,Z+tip],rad*1.044,rad*1.203,jade,phone?7:10,11,true)
-    relief(b,'drip',X,Y-.018,Z+tip+.004,rad*2.58,rad*2.58,'drip',1.113)
+    relief(b,'drip',X,Y-.018,Z+tip+.004,rad*2.61,rad*2.61,'drip',.931+.119*sin(i*8.47))
     if(i===n)continue
     const x1=x+pitch,stop=cut(x1)
-    const pale=tint(glaze,.802+.088*cos(i*11.3))
+    const pale=tint(glaze,.71+.089*cos(i*11.3))
     const plate=(u,v)=>{
       const step=Math.round(v*m),k=step%3
-      const at=(Math.floor(step/3)+[0,.108,.619][k])/groups
+      const g=Math.floor(step/3),at=(g+[0,.065,.61][k]+seam(g))/groups
       const [X,Y,Z]=point(x+u*pitch,min(mix(end,stop,u),at))
       const trough=.028*pow(sin(PI*u),1.13)
       return [X,Y+.012-trough+(k===1?.015:.0),Z]
     }
     b.grid(4,m,plate,(u,t)=>{
       const j=Math.round(t*m)
-      return tint(pale,(.79+.17*sin(PI*u)+.067*sin(i*9.91+Math.floor(j/3)*2.73))*[.769,1.116,.927][j%3])
+      return tint(pale,(.79+.17*sin(PI*u)+.067*sin(i*9.91+Math.floor(j/3)*2.73))*[.526,1.123,.911][j%3])
     },11)
     // Scalloped drip tiles project beyond the fascia. The light bevel is
     // visible from below and the trough itself is visible from above.
@@ -55,15 +57,25 @@ export function tileFace(b,{r,point,cut,run,kind='tower'}){
       const droop=.049*pow(sin(PI*u),2)+.039*pow(sin(PI*u),5)
       return [X,Y+.017-.029*sin(PI*u)-v*(.039+droop),Z+(tip-.012)*(1-v*.113)]
     }
-    b.grid(6,3,drip,(u,t)=>tint(t>.97?0x819285:glaze,.846+.191*cos(PI*u)),11)
+    b.grid(6,3,drip,(u,t)=>tint(t>.97?0x8c9b91:glaze,.884+.163*cos(PI*u)),11)
     b.grid(5,1,(u,v)=>{const p=drip(u,0);p[2]-=v*tip;return p},pale,11)
   }
 }
 
-function roofTip(b,s){
+function roofTip(b,s,tail){
   // Glazed tail / seated guardian, with the fine lightning strap returning
   // into the ridge. One ornament per corner, no procession along the hip.
   const c=(p,r,col,n=7,m=13)=>sweep(b,p,r,col,0,n,m)
+  if(tail){
+    c([[0,.031,-.57],[0,.109,-.116],[0,.302,.145],[0,.46,.189],[0,.543,.111]],t=>.15-.092*t,clay)
+    for(const d of [-1,1]){
+      c([[d*.096,.049,-.353],[d*.124,.167,-.106],[d*.091,.328,.091],[d*.043,.462,.076],[d*.019,.629,.169]],t=>.016+.043*sin(t*PI),russet)
+      c([[d*.111,.093,-.241],[d*.147,.159,-.113],[d*.09,.314,.022],[d*.064,.383,-.142]],t=>.04*(1.-.86*t),brass)
+    }
+    c([[0,.224,.139],[0,.356,.239],[0,.462,.243],[0,.552,.19]],t=>.062-.042*t,patina)
+    c([[0,.19,-.311],[0,.463,-.134],[0,.671,.054],[0,.653,.292],[0,-.081,.298]],.0066,lead,4,18)
+    return
+  }
   const body=[[-.038,.031,-.55],[-.026,.095,-.21],[0,.16,.025],[0,.348,.175],[0,.534,.195]]
   c(body,t=>(.17-.102*t)*s,clay)
   for(const d of [-1,1]){
@@ -76,6 +88,15 @@ function roofTip(b,s){
   c([[0,.416,.219],[0,.522,.15],[0,.613,.205],[0,.67,.322]],t=>.056*s*(1-t*.941),patina)
   c([[0,.176,-.41],[0,.514,-.21],[0,.734,.082],[0,.736,.367],[0,.315,.491],[0,-.033,.242]],.0068,lead,4,15)
   for(const d of [-1,1])c([[d*.067,.119,-.415],[d*.103,.191,-.294],[d*.087,.159,-.144]],.019,stone)
+}
+
+function pendant(b){
+  b.pillar(0,-.177,0,.009,.209,lead,5)
+  b.ball(0,-.188,0,.029,.041,.029,brass,6,4)
+  b.pillar(0,-.261,0,.051,.071,metal,8,0,.024)
+  b.pillar(0,-.271,0,.054,.014,patina,8)
+  b.pillar(0,-.32,0,.007,.06,lead,5)
+  b.ball(0,-.335,0,.02,.041,.02,metal,6,4)
 }
 
 function spire(b,base,scale){
@@ -107,6 +128,13 @@ function spire(b,base,scale){
         b.grid(6,6,petal,(a,t)=>blend(0x836747,0xe4c785,.32+.39*sin(PI*a)+.177*cos(i)))
         sweep(b,t=>petal(.5,t),.015,metal,0,4,7)
         sweep(b,t=>[0,1.56+t*.535,.353+.104*sin(t*PI)-.111*t*t],t=>.012+.017*sin(PI*t),brass,0,5,8)
+        // The woven waist sits below the fluted bronze bulb.
+        if(i%2===0)for(const d of [-1,1]){
+          sweep(b,t=>[d*.077*sin(TAU*t),.873+t*.43,.298-.008*cos(t*TAU)+d*.004],
+            .009,brass,0,4,12)
+          sweep(b,t=>[.077*sin(TAU*t)*d,.953+t*.301,.296+.012*sin(PI*t)],
+            .011,patina,0,4,12)
+        }
       })
     }
     for(const [y,r,h] of [[.653,.406,.025],[.788,.341,.021],[1.401,.318,.03],[1.484,.39,.042],[2.129,.309,.021],[2.402,.201,.03],[2.577,.258,.022],[3.017,.157,.018]]){
@@ -169,6 +197,19 @@ export function hipRoof(b,y,r,inner,rise,lift,{top=false,pavilion=false}={}){
       sweep(b,t=>hip(t,.164,sign*.104),.022,patina,0,5,steps)
       sweep(b,t=>hip(t,.294,sign*.069),.021,russet,0,5,steps)
       for(let j=1;j<steps;j+=2)b.rod(hip(j/steps,.027,sign*.126),hip(j/steps,.273,sign*.082),.009,.009,0xd8ae7d,5)
+      // Raised terracotta ruyi returns on the hips above the lower fascias.
+      // Each relief follows the local changing slope instead of a flat strip.
+      if(!top&&!pavilion){
+        for(let j=0;j<7;j++){
+          const mid=.069+.139*j
+          const curl=t=>{
+            const angle=TAU*t*1.29+.19,rad=1.-.913*t
+            const u=mid+.039*rad*cos(angle),h=.221+.055*rad*sin(angle)
+            return hip(u,h,sign*(.142-h*.207))
+          }
+          sweep(b,curl,t=>.012-.006*t,j%3?patina:russet,0,4,phone?10:17)
+        }
+      }
     }
     b.grid(steps,2,(t,v)=>hip(t,.291+.023*sin(PI*v),.078*(v*2-1)),0x8e4a2f)
     b.quad(hip(1,-.052,.14),hip(1,-.052,-.14),hip(1,.15,-.108),hip(1,.15,.108),stone)
@@ -177,7 +218,8 @@ export function hipRoof(b,y,r,inner,rise,lift,{top=false,pavilion=false}={}){
     sweep(b,cable,.0064,lead,0,4,32)
     for(let j=1;j<7;j++)b.rod(hip(j/7,.284),cable(j/7),.009,.006,metal,4)
     const tip=base(1,.187)
-    b.at(...tip,PI/4,pavilion?.67:top?.729:.895,()=>roofTip(b,1))
+    b.at(...tip,PI/4,pavilion?.67:top?.729:.895,()=>roofTip(b,1,top))
+    if(top&&!pavilion)b.at(...regular(.947,0,-.289,-.041),0,1,()=>pendant(b))
     b.glow(tip[0],tip[1]-.46,tip[2],.771,0xff8b24)
   })
   if(top)spire(b,y+rise-.033,pavilion?.451:1)
