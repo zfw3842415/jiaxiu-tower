@@ -13,6 +13,8 @@ scene = bpy.context.scene
 scene.render.engine = 'CYCLES'
 scene.cycles.device = 'CPU'
 scene.cycles.samples = 1
+scene.cycles.use_denoising = False
+scene.cycles.use_preview_denoising = False
 scene.render.bake.margin = 0
 scene.render.bake.use_clear = True
 scene.render.bake.use_selected_to_active = False
@@ -71,6 +73,7 @@ def make_material(name, colour, stretch, sizes, warp, roughness, index):
     rgba = np.empty(N*N*4, np.float32)
     image.pixels.foreach_get(rgba)
     data = rgba.reshape(N, N, 4)[:, :, :3]
+    print(name, data.min(), data.max(), data.std((0,1)), flush=True)
     if not np.all(np.isfinite(data)) or np.min(np.std(data, axis=(0,1))) < .01:
         raise ValueError('Empty or invalid bake: '+name)
     np.save(out/(name+'.npy'), data)
