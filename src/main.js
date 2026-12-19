@@ -3,6 +3,7 @@ import menuInk from './menu.png'
 import {device,phone} from './device.js'
 import {prepareLettering} from './lettering.js'
 import {woodland} from './woodland.js'
+import {canopyHeight} from './branches.js'
 import * as T from 'three'
 import {PI,clamp,max,min,Batch,tiles,cos,sin,mix,abs} from './geometry.js'
 import {makeWorld,halos} from './world.js'
@@ -52,9 +53,9 @@ function collect(name,build,cell,vertices,indices){
   if(b.halos.length)scene.add(halos(b.halos,uni))
   if(b.signs.length)scene.add(buildSigns(b,uni))
 }
-collect('鳌矶',island,0,64000,148000)
-collect('庭树与柳',garden,0,60000,84000)
-collect('西湖路、翠微园与南明桥',banks,66,875000,1850000)
+collect('鳌矶',island,0,57000,145000)
+collect('庭树与柳',garden,0,85000,155000)
+collect('西湖路、翠微园与南明桥',banks,66,phone?879000:926000,phone?2001000:2050000)
 const buildings=new Batch(474000,860000)
 city(buildings)
 const district=buildings.mesh(solid)
@@ -372,7 +373,7 @@ window.addEventListener('keydown',e=>{
     el('ui').hidden=!el('ui').hidden;el('shade').hidden=el('ui').hidden
   }
 })
-function cameraFloor(cx,cz){
+function cameraFloor(cx,cz,range){
   const ease=v=>clamp(v)**2*(3-2*clamp(v))
   const normal=riverDistance(cx,cz)
   const bank=19.274*ease((normal+2.9)/12.766)+22.116*ease((normal-9.866)/17.242)+65.488*ease((normal-52)/44.511)
@@ -381,7 +382,8 @@ function cameraFloor(cx,cz){
   const nearTower=26.656*ease((11.774-Math.hypot(cx,cz))/3.871)
   const platform=12.384*ease((9.242-abs(cx))/2.151)*ease((12.733-abs(cz+10.951))/3.149)
   const plaza=ease((cx+90.4)/6.3)*ease((-cx-57.831)/5.4)*ease((15.22-abs(cz))/6.44)
-  return max(1.923,mix(bank,5.421,plaza),1.838+(4.112+bridgeRise(cx))*onBridge,13.41*nearTing,nearTower,platform)
+  const crowns=range>26?canopyHeight(cx,cz)*ease((range-26)/24):0
+  return max(1.923,mix(bank,5.421,plaza),1.838+(4.112+bridgeRise(cx))*onBridge,13.41*nearTing,nearTower,platform,crowns)
 }
 function updateCamera(dt){
   if(move){
@@ -404,7 +406,7 @@ function updateCamera(dt){
   const {az,alt,r,x,y,z,fov}=pose
   const dist=r*cos(alt),cx=x+sin(az)*dist,cz=z+cos(az)*dist
   const natural=y+sin(alt)*r
-  const floor=cameraFloor(cx,cz)
+  const floor=cameraFloor(cx,cz,r)
   const safety=move?Math.min(1,Math.sin(PI*move.age/move.sec)*4):1
   const height=isHome&&!move?natural:mix(natural,max(natural,floor),clamp(safety))
   camera.position.set(cx,max(1.05,height),cz)

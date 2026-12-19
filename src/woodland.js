@@ -1,57 +1,82 @@
 import * as T from 'three'
 
-// The hill mesh carries the deep shade of the forest floor. These clumps
-// only break up the canopy line and catch the light above it.
-const trees=[]
+// A fixed, irregular crown at every sample. Both its outline and the
+// direction of the sun stay attached to the hill when the camera orbits.
+const groves=new Map()
 export function canopy(p,r,c){
-  trees.push([...p,r,...c])
+  const key=Math.floor(p[0]/137)*64+Math.floor(p[2]/137)
+  let g=groves.get(key)
+  if(!g){
+    g={trees:[],tint:[],box:new T.Box3()}
+    groves.set(key,g)
+  }
+  g.trees.push(...p,r)
+  g.tint.push(...c)
+  g.box.expandByPoint(new T.Vector3(...p))
 }
 
 export function woodland(world){
-  const geo=new T.InstancedBufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3))
-  geo.setIndex([0,1,2,0,2,3])
-  geo.setAttribute('tree',new T.InstancedBufferAttribute(new Float32Array(trees.flatMap(v=>v.slice(0,4))),4))
-  geo.setAttribute('leafTint',new T.InstancedBufferAttribute(new Float32Array(trees.flatMap(v=>v.slice(4))),3))
-  geo.instanceCount=trees.length;trees.length=0
+  const shell=new T.IcosahedronGeometry(1,0)
   const mat=new T.ShaderMaterial({
-    uniforms:{phase:world.uni.phase,key:world.uni.key,grove:world.uni.boughs},
+    uniforms:world.uni,
     vertexShader:`
       attribute vec4 tree;attribute vec3 leafTint;
-      varying vec2 uvV;varying vec3 col;varying float fog,lightSide;
       uniform vec3 phase,key;
+      uniform float blueHour;
+      varying vec3 colorV;
+      varying float haze;
+      varying vec3 crown;
+      varying vec3 worldPoint;
       void main(){
-        vec4 p=viewMatrix*vec4(tree.xyz,1.);
-        float seed=fract(sin(dot(tree.xz,vec2(7.613,3.43)))*3712.);
-        float f=(seed-.5)*.85;
-        vec2 q=mat2(cos(f),sin(f),-sin(f),cos(f))*position.xy;
-        p.xy+=q*tree.w*vec2(1.09+.359*seed,1.03-.196*seed);
-        float id=floor(4.*fract(seed*13.));
-        lightSide=dot(q,(mat3(viewMatrix)*key).xy);
-        uvV=(vec2(mod(id,2.),floor(id*.5))+.5+.492*position.xy*vec2(seed>.5?1.:-1.,-1.))*.5;
-        float d=length(cameraPosition-tree.xyz);
-        fog=.381*smoothstep(94.,1084.,d);
-        col=leafTint*mix(vec3(.852,.91,1.144),vec3(1.009,1.023,.915),seed)
-          *(phase.x*vec3(1.011,.993,.877)+phase.y*vec3(.828,.673,.617)+phase.z*vec3(.261,.352,.585));
-        gl_Position=projectionMatrix*p;
+        float seed=fract(tree.w*27.723+tree.z*.46);
+        float f=seed*6.2832;
+        vec3 q=position;
+        float rough=1.+.189*sin(dot(q,vec3(7.,15.,9.))+f);
+        q.xz=mat2(cos(f),sin(f),-sin(f),cos(f))*q.xz;
+        vec3 p=tree.xyz+q*rough*tree.w*vec3(1.28+.43*seed,.83+.38*seed,1.39);
+        crown=q;
+        worldPoint=p;
+        float d=length(cameraPosition-p);
+        haze=.591*(1.-exp(-pow(max(d-24.,0.)*.00143,1.18)));
+        haze+=.179*blueHour;
+        float l=clamp(.39+.31*q.y+.475*dot(q,key),.0,1.);
+        vec3 shade=leafTint*vec3(.89,.91,1.09);
+        vec3 sun=vec3(.153,.161,.046)*(.65+.56*seed);
+        colorV=(shade*(.56+.66*l)+sun*l)*(phase.x+phase.y*vec3(.86,.672,.618)+phase.z*vec3(.19,.34,.63));
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
-      varying vec2 uvV;varying vec3 col;varying float fog,lightSide;
-      uniform sampler2D grove;uniform vec3 phase;
+      varying vec3 colorV;
+      varying float haze;
+      varying vec3 crown;
+      varying vec3 worldPoint;
+      uniform sampler2D noiseMap;
+      uniform vec3 phase;
       void main(){
-        vec4 tuft=texture2D(grove,uvV,-.18);
-        if(tuft.a<.44)discard;
-        vec3 haze=vec3(.416,.608,.884)*phase.x+vec3(.856,.615,.643)*phase.y+vec3(.157,.243,.432)*phase.z;
-        float luma=dot(tuft.rgb,vec3(.29,.61,.1));
-        float glow=smoothstep(.29,.811,luma);
-        vec3 leaves=col*(.592+.61*luma+.18*glow);
-        float light=clamp(lightSide,-1.,1.);
-        leaves*=1.+light*(.172+.22*glow);
-        leaves+=max(0.,light)*glow*(phase.x*vec3(.047,.038,.002)+phase.y*vec3(.126,.052,.024));
-        gl_FragColor=vec4(mix(leaves,haze,fog),1.);
+        // World-space clumps on every side of the crown, including vertical
+        // faces that would stretch a top-down texture into long streaks.
+        vec2 st=worldPoint.xz+worldPoint.y*vec2(.62,-.907);
+        vec3 fleck=texture2D(noiseMap,st*.0158).rgb-.5;
+        vec3 cluster=texture2D(noiseMap,(worldPoint.xy+worldPoint.z*vec2(-.93,.719))*.0047).rgb-.5;
+        vec3 grain=texture2D(noiseMap,st*.048).rgb-.5;
+        float clump=.71*cluster.g+.56*fleck.b+.56*grain.x;
+        float edge=length(cross(crown,normalize(cameraPosition-worldPoint)));
+        if(edge>.777+.536*clump+.094*fleck.x)discard;
+        float v=.898+.482*cluster.x+.38*fleck.r+.473*grain.g+.296*smoothstep(.031,.24,clump);
+        vec3 fog=vec3(.586,.738,.883)*phase.x+vec3(.82,.633,.608)*phase.y+vec3(.157,.243,.432)*phase.z;
+        gl_FragColor=vec4(mix(colorV*v,fog,haze),1.);
       }`
   })
-  const obj=new T.Mesh(geo,mat)
-  obj.layers.set(1);obj.frustumCulled=false;obj.name='山林'
-  world.scene.add(obj)
+  for(const {trees,tint,box} of groves.values()){
+    const geo=new T.InstancedBufferGeometry()
+    geo.setAttribute('position',shell.attributes.position)
+    geo.setAttribute('tree',new T.InstancedBufferAttribute(new Float32Array(trees),4))
+    geo.setAttribute('leafTint',new T.InstancedBufferAttribute(new Float32Array(tint),3))
+    geo.instanceCount=trees.length/4
+    geo.boundingSphere=box.expandByScalar(11).getBoundingSphere(new T.Sphere())
+    const obj=new T.Mesh(geo,mat)
+    obj.layers.set(1);obj.name='山林'
+    world.scene.add(obj)
+  }
+  groves.clear()
 }

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#162537">
+<meta name="author" content="George">
 <title>甲秀楼 · 贵阳南明河</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238d3327'/%3E%3Cpath stroke='%23ffe1a6' stroke-width='2' fill='none' d='M5 13Q16 13 16 4Q16 13 27 13ZM9 13V21M16 13V21M23 13V21M4 20Q16 25 28 20M6 26H26'/%3E%3C/svg%3E">
 <style>
@@ -56,8 +57,14 @@ nav hr{width:1px;height:17px;background:#ffdc9c52;border:none;margin:0 4px}
 #err{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;line-height:2;width:min(80%,550px)}
 #loader{position:absolute;top:50%;width:100%;transform:translateY(-50%);pointer-events:none}
 #loader img{width:min(170px,76vw);height:auto;margin:auto}
-#credits{position:absolute;left:var(--pad);bottom:calc(10px + env(safe-area-inset-bottom));pointer-events:auto;font:11px/1.66 "Microsoft Yahei",sans-serif;letter-spacing:.013em;color:#fffff5dc;text-decoration:none;text-shadow:0 1px 3px #07101e,0 1px 7px #07101e}
-#credits:hover{text-decoration:underline}
+footer{position:absolute;left:max(var(--pad),env(safe-area-inset-left));bottom:calc(4px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:11px;white-space:nowrap;font:12px/1.4 "Microsoft Yahei","PingFang SC",sans-serif;color:#fffff5e8;text-shadow:0 1px 3px #07101e,0 1px 7px #07101e}
+footer a{display:inline-flex;gap:5px;align-items:center;min-height:28px;pointer-events:auto;color:inherit;text-decoration:none;user-select:text}
+footer a:hover,footer a:focus-visible{color:var(--gold);text-decoration:underline;text-underline-offset:3px}
+footer a:focus-visible{outline:1px solid var(--gold);outline-offset:1px}
+footer b,footer svg{color:var(--gold)}
+footer svg{width:1em;height:1em;stroke-width:2}
+footer i{width:1px;height:.9em;background:#ffedbd80}
+#credits{font-size:.93em}
 body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.ready) #still{visibility:hidden}
 #toast{pointer-events:none;position:absolute;bottom:calc(var(--pad) + 80px);left:50%;transform:translateX(-50%);background:#111c30d4;padding:10px 19px;opacity:0;transition:opacity .28s;border-radius:20px;font-size:14px;white-space:nowrap}
 #toast.show{opacity:1}
@@ -70,18 +77,18 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
  .tools button,#still{height:39px;width:39px;padding:0}
  .tools .solo{width:39px}
  .tools .label{display:none}
- nav{bottom:calc(18px + env(safe-area-inset-bottom));gap:1px;padding:4px}
+ nav{bottom:calc(31px + env(safe-area-inset-bottom));gap:1px;padding:4px}
  nav button{font-size:13px;min-width:70px;letter-spacing:0;gap:5px;padding:0 12px;height:41px}
  nav hr{margin:0 1px}
- #still{bottom:calc(85px + env(safe-area-inset-bottom))}
+ #still{bottom:calc(98px + env(safe-area-inset-bottom))}
 }
 @media(max-width:575px){
  h1{font-size:42px;margin-bottom:5px}.en{font-size:9px;letter-spacing:.16em}.seal{margin-left:6px}
  nav{border-radius:22px}
  nav button{flex-direction:column;gap:4px;min-width:0;width:clamp(62px,21vw,92px);border-radius:18px;height:60px;font-size:13px;padding:0 4px}
  nav svg{height:21px;width:21px}
- #still{bottom:calc(103px + env(safe-area-inset-bottom))}
- #toast{bottom:calc(110px + env(safe-area-inset-bottom))}
+ #still{bottom:calc(116px + env(safe-area-inset-bottom))}
+ #toast{bottom:calc(123px + env(safe-area-inset-bottom))}
 }
 @media(max-height:520px){:root{--pad:14px}header,.tools{top:12px}h1{font-size:38px}.en{display:none}#still{bottom:17px}}
 @media(min-width:791px) and (max-width:1320px){nav button{padding:0 16px}}
@@ -93,7 +100,6 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
 @media(max-width:790px),(max-height:520px){
   :is(#details,#locations){top:calc(102px + env(safe-area-inset-top));display:flex;padding:3px}
   :is(#details,#locations){max-width:calc(100vw - 36px);border-radius:16px;flex-wrap:wrap}
-  #credits{font-size:9px;bottom:calc(1px + env(safe-area-inset-bottom))}
   #locations button{padding:0 7px}
   :is(#details,#locations) button{font-size:12px;padding:0 10px;height:29px}
 }
@@ -123,11 +129,18 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
   body[data-device=phone] .tools .label{display:none}
   body[data-device=phone] .tools button{padding:0;width:39px;height:39px}
 }
-@media(max-height:520px){
-  nav{bottom:max(18px,env(safe-area-inset-bottom))}
-  #still{bottom:max(23px,env(safe-area-inset-bottom))}
+@media(min-width:791px){
+  nav{bottom:calc(max(36px,var(--pad)) + env(safe-area-inset-bottom))}
+  #still{bottom:calc(max(42px,var(--pad) + 6px) + env(safe-area-inset-bottom))}
 }
-@media(max-height:520px) and (max-width:690px){#still{bottom:calc(94px + env(safe-area-inset-bottom))}}
+@media(max-width:790px),(max-height:520px){
+  footer{inset:auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);justify-content:center;font-size:11px;gap:8px}
+  nav{bottom:calc(30px + env(safe-area-inset-bottom))}
+}
+@media(max-width:620px){#source span{display:none}}
+@media(max-width:350px){footer{font-size:10px;gap:6px}footer a{gap:3px}}
+@media(max-height:520px){#still{bottom:calc(36px + env(safe-area-inset-bottom))}}
+@media(max-height:520px) and (max-width:690px){#still{bottom:calc(106px + env(safe-area-inset-bottom))}}
 /* A fixed phrase is masked in the current text colour so selected items
    keep their dark ink on gold. Icon-only mobile controls remain compact. */
 @supports (mask-image:linear-gradient(black,black)) or (-webkit-mask-image:linear-gradient(black,black)){
@@ -183,7 +196,13 @@ body:not(.ready) nav,body:not(.ready) .tools,body:not(.ready) #tips,body:not(.re
 <div id="locations" class="glass" role="group" aria-label="七个照片机位和航拍俯视" hidden>
 <button title="对应照片 1，入夜后的浮玉桥">灯映浮玉</button><button title="对应照片 2，南明河与两岸街区">河湾全景</button><button title="对应照片 3，隔河望甲秀楼">隔河望楼</button><button title="对应照片 4，朝向远处的南明桥">远望南明桥</button><button title="对应照片 5，从甲秀广场上空望向翠微园">涵碧亭上空</button><button title="对应照片 6，眺望浮玉桥和北岸">回望北岸</button><button title="对应照片 7，贴近水面看塔影">临水塔影</button><button title="垂直俯视浮玉桥、甲秀楼和河湾（9）">航拍俯视</button>
 </div>
-<a id="credits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" title="河道、道路和部分建筑轮廓据 OpenStreetMap 数据整理">© OpenStreetMap 贡献者</a>
+<footer aria-label="项目与地图署名">
+  <a href="https://github.com/zfw3842415" target="_blank" rel="noopener noreferrer" title="George 的 GitHub 主页">作者 <b>George</b></a>
+  <i aria-hidden="true"></i>
+  <a id="source" href="https://github.com/zfw3842415/jiaxiu-tower" target="_blank" rel="noopener noreferrer" title="https://github.com/zfw3842415/jiaxiu-tower" aria-label="在 GitHub 查看甲秀楼项目源码">项目源码 <span>github.com/zfw3842415/jiaxiu-tower</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M6 4h10v10"/></svg></a>
+  <i aria-hidden="true"></i>
+  <a id="credits" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" title="河道、道路和部分建筑轮廓据 OpenStreetMap 数据整理">© OpenStreetMap 贡献者</a>
+</footer>
 <nav id="riverbar" aria-label="游览视角" class="glass">
 <button data-view="0" aria-pressed="true" title="临水观楼（1）"><svg viewBox="0 0 24 24"><path d="M12 2v3M4 9q4 0 8-5 4 5 8 5l-2 1H6L4 9ZM7 10v4m10-4v4m-7-4v5m4-5v5M3 15q3 0 5-2m8 0q2 2 5 2M5 15v3m14-3v3M3 20h18"/></svg>临水观楼</button>
 <button data-view="1" aria-pressed="false" title="漫步浮玉桥（2）"><svg viewBox="0 0 24 24"><path d="M2 13q10-10 20 0M2 17q10-10 20 0M5 14V7m7 4V4m7 10V7M2 20q2-2 5 0t5 0 5 0 5 0"/></svg>浮玉桥上</button>

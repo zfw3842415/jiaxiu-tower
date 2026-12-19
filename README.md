@@ -20,7 +20,7 @@
 
 **看车流**　在页面地址末尾加上 `?view=xihu` 可从甲秀广场上方看西湖路。车辆沿道路双向行驶，经过斑马线、弯道和桥头时会减速。切到月夜可看前灯和尾灯。浮玉桥保留为步行桥。场景中道路的宽度、南明桥两端的坡道和远端回车区经过简化，车流为模拟动画。
 
-用 Chrome 或 Edge 打开同目录的 [index.html](./index.html) 即可游览。文件已内嵌 Three.js、模型生成程序、着色器和乐谱。直接打开这个文件时会使用内嵌的轻量材质与程序化天空。完整离线效果请使用构建生成的「甲秀楼-离线超清.html」，其中已嵌入高清贴图和云层。浏览器要支持 WebGL 2，建议开启硬件加速。旧页面如果还在，先按 Ctrl+F5 刷新。
+用 Chrome 或 Edge 打开同目录的 [index.html](./index.html) 即可游览。文件已内嵌 Three.js、模型生成程序、着色器和乐谱。直接打开这个文件时会使用轻量材质、简化枝簇与程序化天空。完整离线效果请使用构建生成的「甲秀楼-离线超清.html」，其中已嵌入高清贴图、近景枝叶网格和云层。浏览器要支持 WebGL 2，建议开启硬件加速。旧页面如果还在，先按 Ctrl+F5 刷新。
 
 **看航拍布局**　按 3 俯瞰河湾和两岸，按 9 从正上方看浮玉桥、甲秀楼及前后平台。按 6 从楼前看向上游的堰坝和南明桥，按 7 看下游河湾。
 
@@ -61,7 +61,9 @@
 
 ## 材质与光影
 
-在线版先用内嵌的小图绘制。支持 Web Worker 时，楼、桥、亭和牌坊在后台并行建模，远处窗户由 OffscreenCanvas 绘制。高清及以上档位在首帧后加载约 4.3 MiB 的贴图，浏览器报告省流量时，需手动选择「极致」才会加载。离线超清网页已内嵌这些贴图。三份 Blender 工程仅供编辑，游览时不需要下载。
+在线版先用内嵌的小图绘制。支持 Web Worker 时，楼、桥、亭和牌坊在后台并行建模，远处窗户由 OffscreenCanvas 绘制。高清及以上档位在首帧后加载约 4 MiB 的贴图和枝叶网格。浏览器报告省流量时，需手动选择「极致」才会加载。四份 Blender 工程仅供编辑，游览时不需要下载。
+
+乔木、垂柳、灌木和墙藤按枝簇在画面中的大小切换四档细节。近看能看到叶片的弯折、叶脉和细枝。远处用带弧度的简化枝簇，旋转镜头时枝条朝向固定。远山使用独立的立体树冠。拉远镜头靠近河岸时，视点会根据附近树冠的高度抬升，仍然朝向原来的观察点。
 
 网页在建模时就开始编译着色器。主体和精细装饰分别编译，共用顶点和阴影。修改构件后可运行 `node qa/footprint.mjs`，检查手机与电脑各自的顶点数量、未用内存和每个三角形的材质分组。
 
@@ -71,7 +73,8 @@ Three.js 的主画面由 WebGL 2 绘制。超清与极致档位会尝试用 WebG
 
 1. [雕刻工程](./materials/Carvings.blend) 保存了窗棂、瓦当、木雕、石雕和脊饰。修改 `tools/carvings.py` 并推送至 `art/carvings` 分支，GitHub Actions 会运行 Blender Cycles。将生成的两种尺寸的 `carvings` 贴图、`carvings.json` 和工程文件一起使用。四个通道分别存法线 X、法线 Y、环境遮蔽和覆盖率。石兽和卷脊还保留了凸出轮廓所需的网格。
 2. [建筑工程](./materials/JiaxiuArchitecture.blend) 按甲秀楼、浮玉桥与鳌矶、城南胜迹、涵碧亭分组。脚本 `node tools/export-scene.mjs` 从网页同一套构件导出桌面几何。将构件和相应雕刻素材同步至 `art/architecture` 分支后，工作流用 Blender 4.0.2 组装建筑和相机，为楼、牌坊和亭的采样点各计算 54 个方向的天空可见度。把 `visibility.json`、`visibility.webp` 与工程文件一同取回。网页直接读取这张 2048 × 2048 的数据图。手动编辑工程不会自动改写网页构件。
-3. 街区或树木位置变动后，运行 `node qa/riverside.mjs` 更新玻璃反射贴图，再构建页面。常规网页构建直接使用已烘焙的文件。
+3. [植物工程](./materials/Flora.blend) 包含月桂、悬铃木、垂柳和常春藤四组可编辑枝叶。将 `tools/botany.py` 的改动推送至 `art/foliage` 分支后，[云端工作流](./.github/workflows/foliage.yml) 在 Blender 中制作八种小枝，采样叶片遮蔽，输出近景网格与枝簇位置 `flora.json`、远景遮蔽和法线图 `flora.webp` 及工程文件。将三份结果同步到 `materials/` 后重新构建。
+4. 街区或树木位置变动后，运行 `node qa/riverside.mjs` 更新玻璃反射贴图，再构建页面。常规网页构建直接使用已烘焙的文件。
 
 [Blender 材质库](./materials/Jiaxiu.blend) 包含石灰岩、朱漆木、青瓦和铜饰四种材质及样板，建筑几何由 Three.js 生成。GitHub Actions 在 `art/blender` 分支的烘焙脚本或工作流变化时运行 Blender Cycles 及云层生成程序，结果回写该分支的 `materials/`。采用新结果时，一并更新 `materials/recipe.json` 中的校验值、贴图、材质库并重新构建网页。常规构建无需安装 Blender。
 
@@ -111,6 +114,7 @@ GitHub Pages 从 `main` 分支根目录发布。修改 `src` 后，请先运行 
 | src/geometry.js、src/atelier.js | 分块网格、轮廓和曲面 |
 | src/world.js、src/resolve.js | 光照、倒影、天空、抗锯齿和锐度 |
 | src/scenery.js、src/woodland.js、src/branches.js | 山坡、乔木、垂柳、藤蔓与岸边植被 |
+| tools/botany.py、src/plant-mesh.js、src/plant-light.js | Blender 枝叶建模、网格分档与透光着色 |
 | src/river.js | 篷船、飞燕和落叶 |
 | src/music.js | 乐谱、音色和循环播放 |
 
@@ -125,6 +129,10 @@ npm test
 npm run test:density
 npm run test:reflection
 node qa/footprint.mjs
+node qa/credits.mjs
+node qa/foliage.mjs
+node build.mjs --offline
+node qa/retreat.mjs
 node qa/traffic.mjs
 node qa/surfaces.mjs
 node qa/heritage.mjs

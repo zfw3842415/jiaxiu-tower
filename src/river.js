@@ -105,15 +105,27 @@ export function ferry(world){
 }
 
 export function floatingLeaves(world){
-  const b=new Batch(),r=rng(668)
+  const b=new Batch(6200,16000),r=rng(668),curl=rng(1038)
   for(let i=0;i<407;i++){
     const x=r(-36,46),z=r(-58,58),s=r(.039,.115)
     const c=pick([0xffce6c,0xfa8e29,0xdb5331,0xebae5e,0xfcdeab,0xa7bd6b])
     b.at(x,.032,z,r(0,TAU),s,()=>{
-      for(let k=-1;k<=1;k++){
-        const u=.605*k
-        b.tri([0,0,-.36],[u-.285,0,.52-abs(k)*.34],[u+.228,.045,.84-abs(k)*.36],c,z)
+      // The keel touches the river. Two asymmetric margins curl upwards.
+      const offset=curl(-.16,.16),bend=curl(.064,.157),w=curl(.229,.456)
+      const root=b.count
+      b.vertex([0,0,-.63],tint(c,.66),z)
+      b.vertex([offset,.114,.86],c,z)
+      for(let j=0;j<3;j++){
+        const k=b.count,t=(j+1)*.25,h=bend*(1.42*t-.474),d=w*[.827,1,.604][j]
+        const u=offset*t*t,l=1.49*t-.63
+        b.vertex([u-d,h+bend,l],tint(c,.73),z)
+        b.vertex([u,h,l],tint(c,1.068),z)
+        b.vertex([u+d*.918,h+.561*bend,l+.043],tint(c,.912),z)
+        if(j===0)b.indices(root,k,k+1,root,k+1,k+2)
+        else for(const e of [k,k+1])b.indices(e-3,e,e+1,e-3,e+1,e-2)
+        if(j===2)b.indices(k,root+1,k+1,k+1,root+1,k+2)
       }
+      b.tri([0,.009,-.571],[-.039,0,-.65],[-.052,.031,-.902],tint(c,.447),z)
     })
   }
   const mat=new T.ShaderMaterial({uniforms:world.uni,side:T.DoubleSide,
@@ -123,7 +135,7 @@ export function floatingLeaves(world){
       p.z+=mod(kind+58.-time*speed,116.)-58.-kind;
       p.x+=.209*sin(p.z*.39+time*.718);
       p.y+=.018*sin(p.z*2.+time*2.14);
-      c=color*(1.-.55*phase.z);
+      c=color*(phase.x*vec3(.923,.952,.939)+phase.y*vec3(.874,.634,.488)+phase.z*vec3(.24,.33,.49));
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}`

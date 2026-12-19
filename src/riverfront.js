@@ -1,4 +1,5 @@
 import {streets,clearOfStreet} from './roads.js'
+import {phone} from './device.js'
 import {ShapeUtils,Vector2} from 'three'
 import {sin,cos,abs,mix,tint,rng,clamp,PI,TAU,max,min} from './geometry.js'
 import {axis,deck,riverLeft,riverRight,north,south,bankX} from './layout.js'
@@ -62,6 +63,33 @@ function closeRail(b,P,angle,length,d,y,chiseled){
       }
     }
   }
+}
+
+// A shallow planting pit, aligned with the path. The small clumps have their
+// own random stream so changing a blade never moves a tree or a streetlamp.
+function treeBed(b,x,y,z,angle,w=1.17,d=.899){
+  const r=rng(Math.round(7713*x-43771*z))
+  b.at(x,y,z,angle,1,()=>{
+    b.box(0,.031,0,2*w,.062,2*d,0x423925)
+    for(const s of [-1,1]){
+      b.box(s*(w+.053),.056,0,.106,.112,2*d+.212,0x938d7d,10)
+      b.box(0,.056,s*(d+.053),2*w,.112,.106,0x938d7d,10)
+    }
+    const n=phone?7:14
+    for(let j=0;j<n;j++){
+      const a=(j+r(0,.85))*TAU/n
+      const X=cos(a)*w*r(.55,.898),Z=sin(a)*d*r(.68,.911)
+      const size=r(.151,.325),tone=tint(0x608338,r(.73,1.17))
+      for(let i=0;i<7;i++){
+        const t=i*2.4+a,h=r(.82,1.35)*size,k=r(.37,1.2)*size
+        const dx=cos(t),dz=sin(t),f=r(.012,.026)
+        const m=X+dx*k*.383,l=Z+dz*k*.383
+        const A=[m-dz*f,h+.057,l+dx*f],B=[m+dz*f,h+.057,l-dx*f]
+        b.tri([X,.047,Z],A,B,tint(tone,.68),3)
+        b.tri(A,[X+dx*k,h*r(.67,1.31)+.061,Z+dz*k],B,tone,3)
+      }
+    }
+  })
 }
 
 function waterfront(b,side,{tree,bush}){
@@ -135,13 +163,20 @@ function waterfront(b,side,{tree,bush}){
       const scale=stand(dense?1.674:1.008,dense?2.417:1.762)*(.999+.105*sin(X*.22+Z*.137))
       if(willow){
         const [wx,,wz]=q(u,lower+.73)
-        if(clearOfStreet(wx,wz,2.25))tree(b,wx,wz,stand(1.381,1.739),rim,true)
+        if(clearOfStreet(wx,wz,2.25)){
+          treeBed(b,wx,rim,wz,angle,.77,.477)
+          tree(b,wx,wz,stand(1.381,1.739),rim,true)
+        }
       }else tree(b,px,pz,scale,rim)
       if(dense&&distance<166&&stand()<(willow?.821:.528)){
         const [x1,,z1]=q(u+.27/n,lower+stand(4.81,7.33))
-        if(clearOfStreet(x1,z1,2.057))tree(b,x1,z1,stand(1.589,2.494),rim)
+        if(clearOfStreet(x1,z1,2.057)){
+          treeBed(b,x1,rim,z1,angle,.81,.74)
+          tree(b,x1,z1,stand(1.589,2.494),rim)
+        }
       }
       if(distance<172){
+        treeBed(b,px,rim,pz,angle,1.16,min(.89,depth-lower-.21))
         bush(b,px,rim+.694,pz,rand(1.082,1.705),0x456e2b,4)
         if(j%3===0){
           const [cx,cy,cz]=q(u,lower+.71,rim)
@@ -376,6 +411,7 @@ function southBank(b,{tree,bush,house}){
     })
   }
   for(const [x,z,s] of [[34,-17,1.122],[34,6,1.166],[30,23,1.182],[35,32,1.816],[38,42,2.184],[42,18,1.435],[51,12,2.073],[57,-5,2.111],[60,-13,2.105],[53,-22,1.116],[73,-26,1.133],[68,17,1.803],[79,1,2.116],[84,-5,1.83],[93,-13,2.26],[95,7,1.88]]){
+    treeBed(b,x,high,z,-.814)
     tree(b,x,z,s,high)
     bush(b,x,high+.737,z,1.76,0x4f653b,4)
   }

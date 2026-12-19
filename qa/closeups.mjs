@@ -23,7 +23,7 @@ try{
       const url=new URL(base)
       url.searchParams.set('view',v.slug)
       await p.goto(url.href,{timeout:65000})
-      await p.waitForSelector('body.ready[data-boughs=full][data-carvings=full][data-balconies=full][data-willow=full][data-maps=full][data-sky=volume][data-visibility=full][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]',{timeout:60000})
+      await p.waitForSelector('body.ready[data-flora=full][data-carvings=full][data-balconies=full][data-leaves=models][data-maps=full][data-sky=volume][data-visibility=full][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]',{timeout:60000})
       assert.equal(await p.getAttribute('body','data-device'),device)
       assert.equal(await p.locator('#daylight .label').textContent(),v.blue?'初灯':'晴昼')
       assert(await p.locator('#details').isHidden())

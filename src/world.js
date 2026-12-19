@@ -517,8 +517,15 @@ const solidFS=surfaceHeader+surfaceMain+`
     col+=pow(max(dot(normalize(key+eye),n),0.),14.)*(.12+.331*(1.-dry));
   }
   if(vKind>8.5&&vKind<9.5){
-    float vein=fbm(vec2(p.x*8.+p.z*13.,p.y*1.35));
-    col*=.51+vein*.81+.18*noise2(p.zy*34.);
+    vec2 surface=vec2(p.x*.81+p.z*1.22,p.y);
+    surface.x+=.091*noise2(p.xz*3.41+p.y*.77);
+    float furrow=fbm(surface*vec2(14.,1.67));
+    float split=noise2(surface*vec2(54.,4.73)+furrow*vec2(4.,1.7));
+    float pits=noise2((p.zy+p.x*.492)*72.);
+    float moss=fbm((p.xz+vec2(.39,.26)*p.y)*5.74+furrow*.87);
+    float scale=1.-smoothstep(21.,87.,dist);
+    col*=.634+.764*furrow+scale*(.235*(pits-.5)-.291*smoothstep(.68,.824,split));
+    col+=vec3(.046,.055,.029)*smoothstep(.542,.753,moss+.112*pits)*scale*(.27+.73*phase.x);
   }
   if(vKind>9.5&&vKind<10.5){
     // Cut stone, with hairline bedding veins, rain marks and mineral stains.
@@ -868,7 +875,7 @@ export function makeWorld(renderer,invalidate){
   const uni={phase:{value:phase},time:{value:0},noiseMap:{value:noiseTexture()},key:{value:key},boat:{value:moon},moonDir:{value:new T.Vector3()}}
   uni.quality={value:2}
   uni.blueHour={value:0}
-  const {refine,districtReady}=surfaces(uni,invalidate)
+  const {refine,districtReady,leaves}=surfaces(uni,invalidate)
   const dome=new T.Mesh(new T.SphereGeometry(1496,36,18),new T.ShaderMaterial({
     uniforms:uni,side:T.BackSide,depthWrite:false,
     vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
@@ -1057,7 +1064,7 @@ export function makeWorld(renderer,invalidate){
   scene.remove(sample,vehicle)
   vehicle.dispose()
   sample.geometry.dispose()
-  return {scene,camera,uni,phase,solid,enamel,bake,draw,resize,refine,districtReady}
+  return {scene,camera,uni,phase,solid,enamel,bake,draw,resize,refine,districtReady,leaves}
 }
 
 // Additive billboards for the translucent penumbra of each lantern.

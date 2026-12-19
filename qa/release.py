@@ -10,7 +10,7 @@ for args in ([], ['--offline']):
 base = ['.gitignore', '.gitattributes', '.nojekyll', 'README.md', 'SOURCES.md', 'index.html', 'package.json',
         'package-lock.json', 'build.mjs', 'qa/guiyang.osm.json',
         'qa/survey.py', 'qa/release.py', '甲秀楼-离线超清.html', '.github/workflows/materials.yml',
-        '.github/workflows/carvings.yml', '.github/workflows/architecture.yml']
+        '.github/workflows/carvings.yml', '.github/workflows/architecture.yml', '.github/workflows/foliage.yml']
 files = {name: root / name for name in base}
 for glob in ('src/*.js', 'src/index.html', 'src/*.png', 'qa/*.mjs',
              'tools/*.py', 'tools/*.mjs', 'materials/*.blend', 'materials/*.webp', 'materials/*.json'):

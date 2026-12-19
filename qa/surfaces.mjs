@@ -10,6 +10,7 @@ const map=await readFile('materials/jiaxiu.webp')
 const sky=await readFile('materials/clouds.webp')
 Object.assign(recipe.sha256,JSON.parse(await readFile('materials/carvings.json','utf8')).sha256)
 Object.assign(recipe.sha256,JSON.parse(await readFile('materials/visibility.json','utf8')).sha256)
+Object.assign(recipe.sha256,JSON.parse(await readFile('materials/flora.json','utf8')).sha256)
 for(const [name,hex] of Object.entries(recipe.sha256)){
   assert.equal(createHash('sha256').update(await readFile('materials/'+name)).digest('hex'),hex)
 }
@@ -28,7 +29,8 @@ try{
     if(!live)await p.route('**/*',async route=>{
       if(route.request().url()===base)return route.fulfill({body:index,contentType:'text/html'})
       const name=new URL(route.request().url()).pathname.split('/').at(-1)
-      if(['balconies.webp','boughs.webp','willow.webp','carvings.webp','visibility.webp','patina.webp','riverside.webp','westbank.webp','summer.webp'].includes(name))
+      if(name==='flora.json')return route.fulfill({body:await readFile('materials/flora.json'),contentType:'application/json'})
+      if(['balconies.webp','carvings.webp','visibility.webp','patina.webp','riverside.webp','westbank.webp','summer.webp'].includes(name))
         return route.fulfill({body:await readFile('materials/'+name),contentType:'image/webp'})
       if(route.request().url().includes('materials/clouds.webp'))return route.fulfill({body:sky,contentType:'image/webp'})
       if(route.request().url().includes('materials/jiaxiu.webp')){
@@ -46,7 +48,7 @@ try{
     console.log(name,'first frame',await state())
     assert.equal((await state()).facade,phone&&!live?'main':'worker')
     assert.equal((await state()).assembly,phone&&!live?'main':'worker')
-    await p.waitForSelector('body[data-maps="full"][data-sky="volume"][data-boughs="full"][data-balconies="full"][data-willow="full"][data-carvings="full"][data-visibility="full"][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]',{timeout:60000})
+    await p.waitForSelector('body[data-maps="full"][data-sky="volume"][data-flora="full"][data-balconies="full"][data-leaves="models"][data-carvings="full"][data-visibility="full"][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]',{timeout:60000})
     await p.waitForTimeout(900)
     console.log('after refinement',await state())
     await p.screenshot({path:name+'.png'})

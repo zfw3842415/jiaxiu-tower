@@ -4,56 +4,82 @@ import {TAU,PI,sin,cos,abs,rng,mix,tint,min,max} from './geometry.js'
 import {clearOfStreet} from './roads.js'
 import {deck} from './layout.js'
 
-// Boughs occupy bowed, fixed patches at the actual forks of each tree.
-// They retain parallax in orbit, from above and in the mirrored camera.
-const groups=new Map(),brush=rng(55317)
-function patch(anchor,width,height,angle,tilt,index,gain,shade=0,roll=0,live=false){
-  const [x,y,z]=anchor,cell=live?224:94
-  const id=(Math.floor(x/cell)*4096+Math.floor(z/cell))*2+(live?1:0)
-  let group=groups.get(id)
-  if(!group){
-    group={anchors:[],span:[],style:[],bounds:new T.Box3(),live}
-    groups.set(id,group)
+import {shootMesh} from './plant-mesh.js'
+import {branchVertex,branchFragment} from './plant-light.js'
+
+// Each record locates a complete 3D bough. Its shoots retain their positions
+// when switching between the folded leaf meshes and the coarser branch.
+const groups=[[],[],[],[]],brush=rng(55317)
+const crowns=new Map()
+function plant(kind,p,w,h,yaw,tilt,gain,tone,roll){
+  groups[kind].push(...p,1,w,h,yaw,tilt,gain,tone,roll,kind+brush()*.999)
+  if(kind<2&&p[1]>6&&w>1.31&&Math.hypot(p[0],p[2])<295){
+    const id=Math.floor(p[0]/24)*1024+Math.floor(p[2]/24)
+    if(!crowns.has(id))crowns.set(id,[])
+    crowns.get(id).push(p[0],p[2],.56*w+1.99,p[1]+max(w,h)*.416+3.65)
   }
-  const seed=brush()
-  group.anchors.push(x,y,z,index)
-  group.span.push(width,height,angle,tilt)
-  group.style.push(gain,shade,roll,seed)
-  const r=width*.68
-  group.bounds.min.min(new T.Vector3(x-r,y-height*.92,z-r))
-  group.bounds.max.max(new T.Vector3(x+r,y+height*.93,z+r))
+}
+
+// Pulling back from the tower can put the orbit inside a bank-side crown.
+// Ease the eye above those specific branches and retain the original target.
+export function canopyHeight(x,z){
+  const cell=Math.floor(x/24)*1024+Math.floor(z/24)
+  let y=0
+  for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+    const records=crowns.get(cell+1024*u+v)
+    if(!records)continue
+    for(let i=0;i<records.length;i+=4){
+      const dx=x-records[i],dz=z-records[i+1]
+      const k=max(0,(Math.sqrt(dx*dx+dz*dz)-records[i+2])*.101)
+      if(k<1)y=max(y,records[i+3]*(1-k*k*(3-2*k)))
+    }
+  }
+  return y
 }
 
 export function shrub(b,x,y,z,w,h,light){
-  const a=brush(0,TAU),u=b.base[5]
-  const index=brush()>.61?3:1
-  const p=b.xyz(x,y,z)
-  for(let j=0;j<3;j++)
-    patch(p,w*u*2.946,h*u*2.686,a+j*2.09,.28+j*.359,index,light,-.17,brush(-.212,.213))
+  const s=b.base[5]
+  plant(brush()>.61?0:1,b.xyz(x,y,z),w*s*2.29,h*s*2.83,brush(0,TAU),
+    brush(-.41,.41),light,-.097,brush(-.31,.31))
 }
 
 function tresses(b,at,size,angle,reach=1,ivy=false){
-  const r=brush
-  const [x,y,z]=at
-  const strands=ivy?3:phone?2:3
-  for(let i=0;i<strands;i++){
-    const a=angle+r(-1.31,1.31),depth=r(.033,.391)*size
-    const origin=[x+depth*sin(a),y+r(-.096,.189)*size,z+depth*cos(a)]
-    const [px,py,pz]=b.xyz(...origin)
+  const r=brush,[x,y,z]=at
+  for(let i=0;i<(ivy?2:3);i++){
+    const a=angle+r(-1.31,1.31),depth=r(.033,ivy?.241:.391)*size
+    const [px,py,pz]=b.xyz(x+depth*sin(a),y+r(-.096,.189)*size,z+depth*cos(a))
     const cap=ivy?.232:clearOfStreet(px,pz,1.346*b.base[5])?.944:deck+2.941
-    const h=min(reach*size*r(.751,1.407)*b.base[5],py-cap)
-    if(h<.351)continue
-    const L=h*.989,W=ivy?r(.15,.41)*size:r(.267,.534)*L
-    const dense=ivy?false:i===0&&r()<.66
-    patch([px,py-L*.494,pz],W,L,(i===0?angle:a)+r(-.372,.372),r(-.209,.058),
-      dense?4:5,ivy?r(.617,.798):r(.686,.988),ivy?-.473:.036,r(-.139,.139),!ivy&&i===1&&abs(px)<86&&abs(pz)<102)
+    const h=min(reach*size*r(.75,1.34)*b.base[5],py-cap)
+    if(h<.32)continue
+    const w=ivy?r(.277,.733)*size:r(.156,.304)*h
+    // The exported model hangs from a common fork at local Z = .46.
+    plant(ivy?3:2,[px,py-.456*h,pz],w,h,a,r(-.106,.04),
+      ivy?r(.708,1.041):r(.769,1.155),ivy?r(-.137,.035):.13,r(-.143,.145))
     if(ivy&&i===0){
-      for(let j=0;j<h*7;j++){
-        const v=r(0,.956)
-        const w=r(.159,.59)*(.923-v*.57)
-        patch([px+r(-.129,.139),py-v*h,pz+.088],w,w*r(.903,1.41),angle+r(-.811,.826),.159,1,r(.628,1.018),-.522,r(-.72,.72))
+      // Short, outward-facing clusters break the long vertical rhythm.
+      for(let j=0;j<h*3.4;j++){
+        const f=r(.06,.89),d=w*(.85-.43*f)*r(.46,1.33)
+        const skew=r(-.39,.39)*w
+        plant(0,[px+skew*cos(a)+.095*sin(angle),py-h*f,pz-skew*sin(a)+.095*cos(angle)],
+          d,d*r(.88,1.6),a,r(.13,1.11),r(.657,.922),r(-.14,.05),r(-.94,.89))
       }
     }
+  }
+}
+
+export function creepingIvy(b,x,y,z,h,w,face){
+  // Even the isolated vines on the bridge use the folded ivy shoots.
+  // Avoid stretching the same blade over the height of a long drop.
+  const r=rng(Math.round(27427*x+z*6221))
+  const turn=face>0?0:PI
+  const n=Math.ceil(h/.84),length=h/n
+  let px=x,pz=z
+  for(let i=0;i<n;i++){
+    const end=r(-.092,.092)
+    plant(3,b.xyz(px,y-(i+.446)*length,pz),w*(1.23-.41*i/n),length*1.159,
+      turn+r(-.519,.587),-.048,r(.694,.951),r(-.132,.026),end)
+    px+=end*length
+    pz+=face*.031
   }
 }
 
@@ -81,13 +107,45 @@ export function wallVines(b){
   }
 }
 
+// Carry the same ring of bark around each bend, without an open joint or
+// a ball at the elbow. Only the thickest forks need intermediate sections.
 function fork(b,points,w1,w2,c,sides){
-  for(let j=1;j<points.length;j++){
-    const r1=mix(w1,w2,(j-1)/(points.length-1)),r2=mix(w1,w2,j/(points.length-1))
-    b.rod(points[j-1],points[j],r1,r2,c,sides,9)
-    if(j===points.length-1)continue
-    const k=points[j]
-    if(sides>=8)b.ball(...k,r2,r2,r2,c,7,4,9)
+  if(w1<.05){
+    for(let j=1;j<points.length;j++){
+      b.rod(points[j-1],points[j],mix(w1,w2,(j-1)/(points.length-1)),mix(w1,w2,j/(points.length-1)),c,sides,9)
+    }
+    return
+  }
+  if(sides>5){
+    const path=[points[0]]
+    for(let j=1;j<points.length;j++){
+      const a=points[j-2]||points[0],d=points[j+1]||points[j]
+      path.push(points[j].map((x,i)=>(9*(points[j-1][i]+x)-a[i]-d[i])/16),points[j])
+    }
+    points=path
+  }
+  const u=new T.Vector3(),v=new T.Vector3(),axis=new T.Vector3()
+  const seed=points[1][0]*8.7+points[1][2]*16.1
+  for(let j=0;j<points.length;j++){
+    const p=points[j],t=j/(points.length-1)
+    axis.fromArray(points[j+1]||p).sub(v.fromArray(points[j-1]||p)).normalize()
+    if(!j||abs(u.dot(axis))>.996){
+      if(abs(axis.z)<.86)u.set(0,0,1)
+      else u.set(1,0,0)
+    }
+    u.addScaledVector(axis,-u.dot(axis)).normalize()
+    v.crossVectors(axis,u)
+    const radius=mix(w1,w2,t)*(.98+.052*sin(seed+13*t)+(w1>.18?.42*(1-t)**9:0))
+    const start=b.count
+    for(let i=0;i<sides;i++){
+      const a=i*TAU/sides,r=radius*(1+.078*cos(a*3+t*1.45+seed)+.046*sin(4*a+4*t))
+      const dx=cos(a)*r,dy=sin(a)*r
+      b.vertex([p[0]+dx*u.x+dy*v.x,p[1]+dx*u.y+dy*v.y,p[2]+dx*u.z+dy*v.z],c,9)
+      if(j){
+        const k=start+i,l=start+(i+1)%sides
+        b.indices(k-sides,l-sides,l,k-sides,l,k)
+      }
+    }
   }
 }
 
@@ -98,11 +156,12 @@ export function tree(b,x,z,s,y=deck,willow=false,red=false){
   const wood=tint(willow?0x4c4439:0x42362c,r(.795,1.115))
   const fortune=r(),type=willow?2:fortune<.251?0:fortune<.632?1:fortune<.801?2:3
   const avenue=X<100&&Z< -41&&Z> -111
-  const tone=red?1.54:willow?.057:type===1?r(-.186,-.031):r(-.099,.167)+(avenue?.064:0)
+  const tone=red?1.54:willow?.126:type===1?r(-.122,.013):r(-.064,.16)+(avenue?.048:0)
   const vigour=r(.939,1.198),spread=r(.877,1.176)*(willow?1.121:avenue?1.253:1.168)
   const lean=r(-.493,.451),angle=r(0,TAU),S=b.base[5]*s
   const turns=Math.atan2(b.base[4],b.base[3])+angle
-  const height=r(4.275,5.283)+(willow?-.224:0)
+  const shape=rng(tpl^529576),tall=shape(-.61,.83)
+  const height=r(4.275,5.283)+(willow?-.224:0)+tall*.398
   b.at(x,y,z,angle,s,()=>{
     const trunk=[[0,-.19,0],[lean*.17,.593,.028],[lean*.23,1.296,.013],[lean*.39,1.88,.134],
       [lean*.95,2.677,.04],[lean*1.42,3.644,.169],[lean*2,height-.28,.364]]
@@ -113,8 +172,8 @@ export function tree(b,x,z,s,y=deck,willow=false,red=false){
     }
     const k=far?6:10
     for(let j=0;j<k;j++){
-      const a=j*2.39996+r(-.292,.216),t=j/k,rad=spread*r(1.489,2.508)*(1-.488*t*t)
-      const h=height-1.612+2.279*t+r(-.447,.46)
+      const a=j*2.39996+r(-.305,.291),t=j/k,rad=spread*r(1.419,2.689)*(1-.488*t*t)*(1-.141*tall)
+      const h=height-1.612+(2.279+tall)*t+r(-.633,.619)+.234*sin(2*a+angle)
       const root=trunk[j<2?3:j<6?4:5]
       const side=lean*.87,sway=r(-.552,.563)
       const px=side+sin(a)*rad,pz=cos(a)*rad
@@ -125,139 +184,123 @@ export function tree(b,x,z,s,y=deck,willow=false,red=false){
       const count=far?1:near?3:2
       for(let i=0;i<count;i++){
         const az=a+(i===0?0:(i===1?-1:1)*r(.562,1.759))
-        const d=i?r(.57,.943):r(0,.38)
-        const cx=px+sin(az)*d,cy=h+r(.01,.769),cz=pz+cos(az)*d
+        const d=i?r(.586,1.164):r(0,.44)
+        const cx=px+sin(az)*d,cy=h+r(-.112,.94),cz=pz+cos(az)*d
         if(!far){
           fork(b,[i===1?halfway:elbow,[(px+cx)*.49,h-.054,(cz+pz)*.49],[cx,cy,cz]],.036,.009,wood,5)
         }
-        const w=r(2.18,3.24)*(i===0?1.101:.867)*(far?1.343:1)
-        const H=w*r(.667,1.041)
+        const w=r(2.078,3.193)*(i===0?1.081:.814)*(far?1.46:1)
+        const H=w*r(.676,1.04)*(1+.195*tall)
         const p=b.xyz(cx,cy,cz)
-        const light=vigour*(.61+.358*t+.144*sin(az+turns-1.04))*r(.852,1.147)
-        const index=willow&&i===1?0:type
-        patch(p,w*S,H*S,turns+az+r(-.504,.49),r(.171,.823),index,light,tone,r(-.461,.411))
-        if(i===0){
-          patch(p,w*S*.983,H*S*.96,turns+az+1.469,r(.997,1.638),index,light*1.158,tone,r(-.46,.46))
-          if(!far)patch(b.xyz(cx*.781,cy-.23,cz*.781),w*S*1.103,H*S,turns+az+2.046,r(-.561,.26),type,light*.72,tone,r(-.365,.365))
-        }
+        const light=vigour*(.675+.368*t+.104*sin(az+turns-1.04))*r(.876,1.151)
+        const kind=willow||type===1||type===3?0:1
+        const size=w*S*(i===0?.861:.748)
+        plant(kind,p,size,H*S*1.062,turns+az+r(-.834,.83),r(.014,.691),
+          light,tone+shape(-.066,.065),r(-.391,.368))
         if(willow&&(i===0||i===1&&j%2===0)){
-          tresses(b,[cx+sin(a)*.61,cy+.33,cz+cos(a)*.61],1,turns+az,r(2.422,4.541))
+          tresses(b,[cx+sin(a)*.88,cy+.246,cz+cos(a)*.88],1,turns+az,r(2.6,4.832))
         }
       }
     }
-    for(let j=0;j<(far?5:9);j++){
+    const centre=far?5:shape(5,9)
+    for(let j=0;j<centre;j++){
       const a=j*2.3999
-      patch(b.xyz(lean+r(.1,1.11)*sin(a),height+r(-.259,.862),r(.087,1.355)*cos(a)),
-        3.413*S,2.674*S,a+turns,r(.16,1.49),type,r(.93,1.201)*vigour,tone,r(-.48,.48))
+      plant(type===0||type===2?1:0,
+        b.xyz(lean+r(.1,1.54)*sin(a),height+r(-.419,1.14)+.64*tall,r(.087,1.473)*cos(a)),
+        shape(2.15,2.92)*S,shape(2.44,3.277)*S,a+turns,r(-.34,.61),r(.874,1.17)*vigour,tone,r(-.45,.45))
     }
   })
 }
 
-
-const vertexShader=`
-  attribute vec4 anchor,span,style;
-  varying vec2 st;
-  varying vec4 tint;
-  uniform float time,blueHour;
-  uniform sampler2D districtDepth;
-  uniform bool districtReady;
-  uniform mat4 districtVP;
-  uniform vec3 key;
-  varying vec3 lighting;
-  void main(){
-    float a=span.z,t=span.w,f=style.z;
-    vec3 right=vec3(cos(a),0.,-sin(a)),outward=vec3(sin(a),0.,cos(a));
-    vec3 up=vec3(0.,1.,0.);
-    vec3 flank=up*cos(t)-outward*sin(t);
-    vec3 normal=up*sin(t)+outward*cos(t);
-    vec2 q=uv-.5;
-    vec2 r=mat2(cos(f),sin(f),-sin(f),cos(f))*(q*span.xy);
-    float arc=.144-.542*dot(q,q);
-    vec3 p=anchor.xyz+r.x*right+r.y*flank+normal*arc*min(span.x,span.y);
-    if(anchor.w>=4.){
-      p+=outward*span.x*(.319*sin(uv.y*3.14159)-.079);
-      #ifdef BREEZE
-        float gust=time*1.73+style.w*8.+dot(p.xz,vec2(.39,.18));
-        p.xz+=vec2(.091*sin(gust+.517*uv.y),.046*sin(gust*.69-uv.y))*pow(1.-uv.y,1.9)*span.y*.52;
-      #endif
-    }
-    st=vec2(style.w>.5?uv.x:1.-uv.x,uv.y);
-    tint=vec4(style.xy,anchor.w,style.w);
-    #ifndef CAST
-      vec3 sc=(districtVP*vec4(p,1.)).xyz*.5+.5;
-      float light=districtReady?1.:.732;
-      if(districtReady&&all(lessThan(abs(sc.xy-.5),vec2(.498)))){
-        light=step(sc.z-.000683,texture2D(districtDepth,sc.xy).r);
-      }
-      vec3 eye=cameraPosition-p;
-      float d=length(eye);
-      float side=dot(normalize(normal+right*q.x+flank*q.y),key);
-      float rim=smoothstep(.54,1.,-dot(eye/d,key));
-      float haze=.363*smoothstep(89.,678.,d)+.063*smoothstep(78.,213.,d);
-      lighting=vec3(light*(.81+.223*abs(side)),rim,haze+blueHour*.153*smoothstep(66.,194.,d));
-    #endif
-    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-  }
-`
-const fragmentShader=`
-  varying vec2 st;
-  varying vec4 tint;
-  varying vec3 lighting;
-  uniform vec3 phase;
-  uniform sampler2D boughs,willow;
-  void main(){
-    float id=tint.z;
-    vec2 q=vec2(st.x,1.-st.y);
-    vec2 cell=vec2(mod(id,2.),floor(id*.5));
-    bool hangs=id>3.5;
-    vec4 sprig=hangs?texture2D(willow,vec2((cell.x+q.x)*.5,q.y),-.24)
-                    :texture2D(boughs,(cell+q)*.5,-.231);
-    vec2 edge=min(st,1.-st);
-    float mask=sprig.a*smoothstep(.001,.035,min(edge.x,edge.y));
-    #ifdef CAST
-      if(mask<.426)discard;
-      gl_FragColor=vec4(1.);
-    #else
-      if(mask<.335)discard;
-      float luma=dot(sprig.rgb,vec3(.27,.61,.12));
-      float exposure=.899+st.y*.314;
-      vec3 leaf=mix(sprig.rgb,vec3(luma),hangs?.316:.175);
-      leaf*=vec3(.969,1.,1.054)+clamp(tint.y,-.3,.32)*vec3(.852,.14,-1.142);
-      if(tint.y>1.)leaf=luma*vec3(1.59,.716,.272);
-      if(tint.y<-.45)leaf*=vec3(.75,.97,1.01);
-      float sun=lighting.x;
-      vec3 day=mix(vec3(.641,.737,.853),vec3(1.117,1.083,.878),sun);
-      vec3 brightness=phase.x*day+phase.y*vec3(.827,.626,.606)+phase.z*vec3(.196,.274,.46);
-      vec3 c=(leaf+vec3(.038,.066,.039)*(1.-luma))*brightness*tint.x*exposure;
-      c+=lighting.y*sun*leaf*(phase.x*vec3(.241,.174,.037)+phase.y*vec3(.42,.124,.017));
-      c*=1.-.167*smoothstep(.348,.837,luma)*phase.x;
-      c+=vec3(.017,.024,.032)*phase.x*(1.-luma);
-      vec3 mist=phase.x*vec3(.747,.851,.928)+phase.y*vec3(.796,.592,.597)+phase.z*vec3(.141,.227,.34);
-      gl_FragColor=vec4(mix(c,mist,lighting.z),1.);
-    #endif
-  }
-`
+function instances(shape,buffer){
+  const g=new T.InstancedBufferGeometry()
+  g.setIndex(shape.index)
+  for(const name in shape.attributes)g.setAttribute(name,shape.attributes[name])
+  for(const [i,key] of ['anchor','span','style'].entries())
+    g.setAttribute(key,new T.InterleavedBufferAttribute(buffer,4,i*4))
+  g.instanceCount=buffer.count
+  return g
+}
 
 export function foliage(world){
-  const params={uniforms:world.uni,side:T.DoubleSide,vertexShader,fragmentShader}
-  const still=new T.ShaderMaterial(params)
-  const moving=new T.ShaderMaterial({...params,defines:{BREEZE:1}})
+  const params={uniforms:world.uni,side:T.DoubleSide,vertexShader:branchVertex,fragmentShader:branchFragment}
+  const green=new T.ShaderMaterial(params)
   const depth=new T.ShaderMaterial({...params,defines:{CAST:1},colorWrite:false})
-  const shadows=[]
-  for(const {anchors,span,style,bounds,live} of groups.values()){
-    const g=new T.InstancedBufferGeometry()
-    const segments=live||!phone?3:2
-    g.copy(new T.PlaneGeometry(1,1,segments,segments))
-    const vec=(name,list)=>g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(list),4))
-    vec('anchor',anchors);vec('span',span);vec('style',style)
-    g.instanceCount=anchors.length/4
-    g.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
-    const mesh=new T.Mesh(g,live?moving:still)
-    mesh.name=live?'柳丝':'枝叶'
-    if(!live)mesh.layers.set(1)
+  const shadows=[],batches=[]
+  const plants=groups.map((group,kind)=>{
+    const records=new Float32Array(group)
+    group.length=0
+    const buffer=new T.InstancedInterleavedBuffer(records,12)
+    const g=instances(shootMesh(kind,0),buffer)
+    const shadow=new T.Mesh(g,depth)
+    shadow.frustumCulled=false
+    shadows.push(shadow)
+    return {records,levels:[]}
+  })
+  function batch(kind,level,library){
+    const {records,levels}=plants[kind]
+    if(levels[level])return levels[level]
+    const buffer=new T.InstancedInterleavedBuffer(new Float32Array(records.length),12)
+    buffer.setUsage(T.DynamicDrawUsage)
+    const g=instances(shootMesh(kind,level,library),buffer)
+    const mesh=new T.Mesh(g,green)
+    mesh.name=['阔叶','悬铃木','垂柳','常春藤'][kind]+' · '+['远枝','枝簇','叶片','折叶'][level]
+    mesh.frustumCulled=false
+    if(kind!==2)mesh.layers.set(1)
     world.scene.add(mesh)
-    shadows.push(new T.Mesh(g,depth))
+    const slot={buffer,mesh,g,used:0}
+    batches.push(slot)
+    return levels[level]=slot
   }
-  groups.clear()
+  function append(slot,src,i,blend){
+    const out=slot.buffer.array,n=slot.used
+    for(let k=0;k<12;k++)out[n+k]=src[i+k]
+    out[n+3]=blend
+    slot.used+=12
+  }
+  // Queue the common leaf shader with the architecture before the first
+  // frame. The remaining geometries are allocated only if a view needs them.
+  batch(0,0).g.instanceCount=0
+  const clip=new T.Matrix4(),frustum=new T.Frustum(),bounds=new T.Sphere()
+  // The river and wet plaza have independent frusta and smaller render
+  // targets. Cull from each real camera instead of drawing their union.
+  world.scene.onBeforeRender=(_renderer,_scene,camera)=>{
+    const {library}=world.leaves
+    const mirror=camera!==world.camera
+    const layers=camera.layers
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const q=world.uni.quality.value
+    const zoom=min(6,camera.projectionMatrix.elements[5])*(phone?.76:1)*[.46,.72,1,1.24][q]*(mirror?.39:1)
+    for(const slot of batches)if(layers.test(slot.mesh.layers))slot.used=0
+    for(let kind=0;kind<plants.length;kind++){
+      if(!layers.isEnabled(kind===2?0:1))continue
+      const {records:src}=plants[kind]
+      for(let i=0;i<src.length;i+=12){
+        const size=max(src[i+4],src[i+5])
+        const p=bounds.center.fromArray(src,i)
+        bounds.radius=size*.79
+        if(!frustum.intersectsSphere(bounds))continue
+        const distance=camera.position.distanceTo(p)
+        const projected=size*zoom*(.89+.23*(src[i+11]-kind))/max(distance,.1)
+        const detail=library?projected:min(.42,projected)
+        // Replace whole sprays in a stable order so changing the lens never
+        // fades a tree into transparent layers or turns it toward the eye.
+        const level=detail>1.18?3:detail>.474?2:detail>.102?1:0
+        const fade=level===3?(detail-1.18)*2.5:level===2?(detail-.474)*5.1:level===1?(detail-.102)*24:1
+        append(batch(kind,level,library),src,i,min(1,fade))
+        if(fade<1)append(batch(kind,level-1,library),src,i,-fade)
+      }
+    }
+    for(const {mesh,g,buffer,used} of batches){
+      if(!layers.test(mesh.layers))continue
+      mesh.visible=used>0
+      g.instanceCount=used/12
+      if(used){
+        buffer.clearUpdateRanges()
+        buffer.addUpdateRange(0,used)
+        buffer.needsUpdate=true
+      }
+    }
+  }
   return shadows
 }

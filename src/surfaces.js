@@ -1,7 +1,6 @@
 import * as T from 'three'
 import preview from '../materials/preview.webp'
-import boughs from '../materials/boughs-lite.webp'
-import willow from '../materials/willow-lite.webp'
+import flora from '../materials/flora.webp'
 import balconies from '../materials/balconies-lite.webp'
 import westbank from '../materials/westbank-lite.webp'
 import carvings from '../materials/carvings-lite.webp'
@@ -49,8 +48,7 @@ export function surfaces(uni,invalidate){
   status.riverside='analytic'
   const district=[
     ['carvings',carvings,__CARVINGS__],
-    ['boughs',boughs,__BOUGHS__],
-    ['willow',willow,__WILLOW__],
+    ['flora',flora,null],
     ['balconies',balconies,__BALCONIES__],
     ['westbank',westbank,__WESTBANK__]
   ]
@@ -79,15 +77,29 @@ export function surfaces(uni,invalidate){
     invalidate()
   }
   load(preview).then(set).catch(()=>{})
+  const leaves={library:null}
+  status.leaves='sprays'
   function refine(level){
     if(level<1)return
     const detail=__INLINE_HD__||location.protocol!=='file:'&&(!navigator.connection?.saveData||level===3)
     if(detail)for(const [name,,url] of district){
-      if(upgrading.has(name))continue
+      if(!url||upgrading.has(name))continue
       upgrading.add(name)
       apply(name,url).catch(()=>upgrading.delete(name))
     }
     if(detail){
+      if(!upgrading.has('leaves')){
+        upgrading.add('leaves')
+        fetch(__BUDS__).then(r=>{
+          if(!r.ok)throw Error('Leaf library unavailable')
+          return r.json()
+        }).then(data=>{
+          if(data.forms?.length!==4||data.sprays?.length!==8)throw Error('Invalid leaf library')
+          leaves.library=data
+          status.leaves='models'
+          invalidate()
+        }).catch(()=>upgrading.delete('leaves'))
+      }
       const add=(name,slot,weight,url)=>{
         if(upgrading.has(name))return
         upgrading.add(name)
@@ -137,5 +149,5 @@ export function surfaces(uni,invalidate){
       }).catch(()=>{status.light='analytic'})
     }
   }
-  return {refine,districtReady}
+  return {refine,districtReady,leaves}
 }

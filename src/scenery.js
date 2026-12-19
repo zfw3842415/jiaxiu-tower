@@ -1,5 +1,5 @@
 import {phone} from './device.js'
-import {tree,shrub,wallVines} from './branches.js'
+import {tree,shrub,wallVines,creepingIvy} from './branches.js'
 export {foliage} from './branches.js'
 import {PI,TAU,cos,sin,mix,abs,pow,max,min,rand,pick,tint,blend,clamp,rng} from './geometry.js'
 import {riverLeft,riverRight,bridgeZ,deck,lantern,pavilion} from './architecture.js'
@@ -119,12 +119,15 @@ function fern(b,x,y,z,s){
   const r=geology
   for(let i=0;i<12;i++){
     const a=r(0,TAU),L=r(.56,1.28)*s,ax=cos(a)*L,az=sin(a)*L
-    const point=(v,side)=>[x+v*ax-side*az,y+L*(1.672*v-v*v)+side*.095,z+v*az+side*ax]
-    b.rod(point(0,0),point(1,0),.005,.001,0x8f9b52,4,3)
-    const c=tint(0x729943,r(.61,1.31))
+    const lift=1.56+.42*sin(4*a+13*L)
+    const point=(v,side,roll=0)=>[x+v*ax-side*az,y+L*(lift*v-v*v+side*.31+roll),z+v*az+side*ax]
+    for(let j=0;j<3;j++)b.rod(point(j/3,0),point((j+1)/3,0),.004-j*.001,.003-j*.001,0x7c894b,3,3)
+    const c=tint(0x658835,r(.68,1.22))
     for(let j=0;j<9;j++)for(const k of [-1,1]){
-      const v=.073+j*.098
-      b.tri(point(v,0),point(v+.181,k*.129*(1.-v*.53)),point(v+.087,0),c,3)
+      const v=.067+j*.098+.014*k,d=k*.124*(1-v*.62)
+      const twist=.016*sin(j+a*3+k)
+      b.quad(point(v,0),point(v+.021,d*.57,.024+twist),point(v+.15,d,.023),
+        point(v+.086,d*.46,-.009-twist),tint(c,.74+.35*v),3)
     }
   }
 }
@@ -177,16 +180,17 @@ export function island(b){
   }
   wallVines(b)
   // Vines along the masonry and the cutwaters are deliberately intermittent.
-  const creeper=(x,y,z,n,drop)=>{
+  const creeper=(x,y,z,n,drop,face=1)=>{
     for(let k=0;k<n;k++){
       const a=r(-.53,.53),l=r(.22,drop),o=r(.032,.142)
       const c=pick(greens)
-      sprig(b,[x+a,y,z+o],PI/2,-l,r(.051,.185),c,true)
+      const w=r(.216,.485)
+      if(k%3!==1)creepingIvy(b,x+a,y,z+face*o,l,w,face)
       if(k%3===0)bush(b,x+a,y,z,.208,c,2)
     }
   }
   for(const x of supports.slice(1,6)){
-    for(const d of [-1,1])if(r()>.23)creeper(x,3.858,axis(x)+d*3.49,13,r(.671,2.39))
+    for(const d of [-1,1])if(r()>.23)creeper(x,3.858,axis(x)+d*3.49,13,r(.671,2.39),d)
   }
   for(const d of [-1,1])for(let k=0;k<5;k++){
     const X=d*r(.21,7.023)
@@ -194,25 +198,6 @@ export function island(b){
   }
 }
 const botanical=rng(6413)
-function sprig(b,origin,angle,h,w,leaf,down=false){
-  const r=botanical
-  const [x,y,z]=origin
-  const pt=(v,u)=>{
-    const a=angle+.4*v
-    return [x+w*v*cos(a)-u*sin(a),y+h*v-(down?.133:.091)*v*v,z+w*v*sin(a)+u*cos(a)]
-  }
-  const n=down?18:7
-  b.grid(1,n,(u,v)=>pt(v,(u-.5)*.012*(1-v)),0x807241,3)
-  for(let i=1;i<=n;i++){
-    const t=i/n,s=i%2?1:-1,d=r(.092,.154)*s
-    const a=pt(t,0),X=a[0]-sin(angle)*d,Y=a[1]+(down?-.151:r(.041,.117)),Z=a[2]+cos(angle)*d
-    const mid=[mix(a[0],X,.433),mix(a[1],Y,.381)+.033,mix(a[2],Z,.433)]
-    const k=down?.017:.036,dx=cos(angle)*k,dz=sin(angle)*k
-    const tone=tint(leaf,r(.649,1.428))
-    b.quad(a,[mid[0]+dx,mid[1],mid[2]+dz],[X,Y,Z],[mid[0]-dx,mid[1]-.022,mid[2]-dz],tone,3)
-  }
-}
-
 function specimen(b,x,z,scale,willow,height=deck){
   tree(b,x,z,scale,height,willow)
   for(let j=0;j<17;j++){

@@ -1,0 +1,41 @@
+name: Model Jiaxiu vegetation in Blender
+on:
+  push:
+    branches: [art/foliage]
+    paths: ['tools/botany.py', '.github/workflows/foliage.yml']
+permissions:
+  contents: write
+jobs:
+  vegetation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install headless Blender and texture encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender python3-pil
+      - name: Grow the shoots, trace leaf occlusion and export the library
+        run: |
+          blender -b --factory-startup --threads 3 --python-exit-code 1 --python tools/botany.py
+          /usr/bin/python3 tools/botany.py --pack
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jiaxiu-vegetation
+          path: |
+            materials/Flora.blend
+            materials/flora.json
+            materials/flora.webp
+          retention-days: 7
+      - name: Return the foliage library to its modelling branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- materials/Flora.blend materials/flora.json materials/flora.webp
+          git diff --cached --quiet || git commit -m "Bake and export folded leaf meshes, woody sprays, willow and ivy in Blender"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/art/foliage

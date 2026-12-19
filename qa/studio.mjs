@@ -35,6 +35,7 @@ export async function studio(width=1280,height=720){
       return [camera.position.toArray(),info.triangles,info.calls,uni.reproject.value]
     }
     window.shot=shot
+    window.cameraFloor=cameraFloor
     window.detailShot=t=>shot(t,...detailPath(t))
     // Fixed export dimensions independent of the interactive pixel budget.
     window.setPrintSize=(width,height)=>{
@@ -59,6 +60,6 @@ export async function studio(width=1280,height=720){
   await page.goto(pathToFileURL(path).href)
   await page.waitForFunction(()=>typeof shot==='function')
   await page.evaluate(()=>window.prepareArt())
-  await page.waitForSelector('body[data-maps=full][data-sky=volume][data-boughs=full][data-balconies=full][data-willow=full][data-carvings=full][data-visibility=full][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]')
+  await page.waitForSelector('body[data-maps=full][data-sky=volume][data-flora=full][data-balconies=full][data-leaves=models][data-carvings=full][data-visibility=full][data-patina=full][data-riverside=full][data-westbank=full][data-summer=full]')
   return {page,browser}
 }
