@@ -144,31 +144,32 @@ def create_shoot(kind):
     if kind < 2:
         # Small lateral shoots grow around a woody fork. Vary the pitch and
         # phyllotaxis rather than rotating a single photograph around the trunk.
-        spokes = 7 if kind == 0 else 6
+        spokes = 8 if kind == 0 else 7
         for j in range(spokes):
             a = j*TAU/spokes + rand(-.19,.19)
             bend = rand(-.45,.45)
-            radial = rand(.234,.329)
+            radial = rand(.249,.358)
             lift = rand(-.077,.046)
             pt = lambda t: angle(a+bend*t)*radial*t + up*(-.117+.21*math.sin(t*2.38)+lift*t)
             q = pt(0)
             for t in (.39, .68, 1):
                 p = pt(t)
-                mesh.stem(q, p, .0065-.004*t, .005-.004*t)
+                mesh.stem(q, p, .0052-.003*t, .004-.003*t)
                 q = p
-            for i in range(8):
-                t = .25 + .098*i
-                d = angle(a+bend*t+(-1 if i%2 else 1)*rand(.46,1.3))
-                length = rand(.124,.206) * (1-t*.175)
-                mesh.blade(pt(t),d,length,length*rand(.204,.313)*(1 if kind == 0 else 1.25),
-                           rand(-.21,.86)-.22*t,rand(-.82,.82),rand(.56,.95),kind)
+            n = 10 if kind == 0 else 9
+            for i in range(n):
+                t = .19 + .79*(i+rand(-.18,.18))/(n-1)
+                d = angle(a+bend*t+(-1 if i%2 else 1)*rand(.49,1.45))
+                length = rand(.096,.168) * (1-t*.105)
+                mesh.blade(pt(t),d,length,length*rand(.22,.305)*(1 if kind == 0 else 1.26),
+                           rand(-.22,.93)-.24*t,rand(-.87,.82),rand(.48,.95),kind)
     else:
         # Gravity follows local +Y. Each separate stem has its own hanging curve.
         for j in range(4 if kind == 2 else 5):
             x = (j/(3 if kind == 2 else 4)-.5)*.658
-            end = rand(.218,.439)
+            end = rand(.21,.439)
             offset = rand(-.08,.096)
-            pt = lambda t: Vector((x*(.31+.69*t)+.036*math.sin(6*t+j),
+            pt = lambda t: Vector((x*(.31+.69*t)+(.021 if kind == 2 else .059)*math.sin(6*t+j),
                                   -.48+(end+.48)*t, offset+.12*math.sin(3.09*t)))
             n = 14 if kind == 2 else 10
             for i in range(n):
@@ -176,8 +177,8 @@ def create_shoot(kind):
                 if i%2 == 0:
                     mesh.stem(pt(t),pt(t+2/n),.006-.003*t,.004-.002*t)
                 d = angle(math.pi*.5+(1 if i%2 else -1)*rand(.41,1.2))
-                length = rand(.127,.213)*(1-.37*t)
-                mesh.blade(pt(t),d,length,length*(.106 if kind == 2 else .392),
+                length = rand(.123,.207)*(1-.415*t)
+                mesh.blade(pt(t),d,length,length*(.12 if kind == 2 else .486),
                            rand(-.48,.613),rand(-1.1,.71),rand(.53,.91),kind)
     return mesh
 
@@ -252,20 +253,20 @@ def assemble(kind, shoots, library):
             mat = rot @ scale
             root, end = up*(-.21), p + mat @ Vector((0,0,-.117))
             mid = root.lerp(end,.58) + angle(a+.72)*.037 - up*.041
-            spine.stem(root,mid,.009,.005)
-            spine.stem(mid,end,.005,.002)
+            spine.stem(root,mid,.0062,.0037)
+            spine.stem(mid,end,.0037,.0015)
             insert(j%2,p,mat,(.78+.24*t)*rand(.91,1.076))
     else:
         for j in range(5 if kind == 2 else 6):
             step = TAU*j/(5 if kind == 2 else 6)
             a = step + rand(-.37,.37)
-            length = rand(.67,1.02)
+            length = rand(.56,1.04)
             count = 3
             for i in range(count):
                 t = (i+.5)/count
-                root = angle(a)*(.074+.142*math.sin(t*2.66)) + up*(.45-length*t)
+                root = angle(a)*(.065+.205*math.sin(t*2.85)) + up*(.45-length*t)
                 rot = Matrix.Rotation(a+math.pi*.5+rand(-.32,.32),3,'Z') @ Matrix.Rotation(-1.57,3,'X')
-                mat = rot @ Matrix.Diagonal(Vector((rand(.424,.655)*(1-.39*t),length*.39,.412)))
+                mat = rot @ Matrix.Diagonal(Vector((rand(.446,.724)*(1-.51*t),length*.41,.412)))
                 insert((i+j)%2,root,mat,rand(.816,1.06))
                 if not i:
                     spine.stem(up*.46,root+up*.084,.009,.004)
