@@ -113,14 +113,21 @@ varying vec3 vColor,vW,vN;
 varying float vKind;
 uniform float time;
 void main(){
-  vec4 world=modelMatrix*vec4(position,1.);
+  mat4 transform=modelMatrix;
+  #ifdef USE_INSTANCING
+    transform=modelMatrix*instanceMatrix;
+  #endif
+  vec4 world=transform*vec4(position,1.);
   if(kind==3.){
     world.x+=.084*sin(world.z*.65+time*.97+world.y*.4);
     world.z+=.048*sin(world.x*.7+time*1.12);
   }
   vColor=color; vKind=kind;
+  #ifdef USE_INSTANCING_COLOR
+    if(kind==13.)vColor*=instanceColor;
+  #endif
   vW=world.xyz;
-  vN=normalize(mat3(modelMatrix)*normal);
+  vN=normalize(mat3(transform)*normal);
   gl_Position=projectionMatrix*viewMatrix*world;
 }
 `

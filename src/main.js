@@ -12,6 +12,7 @@ import {axis,riverDistance,bridgeRise,riverLeft,riverRight,tingX} from './layout
 import {city} from './city.js'
 import {music} from './music.js'
 import {ferry,floatingLeaves,swallows} from './river.js'
+import {traffic} from './traffic.js'
 
 const el=id=>document.getElementById(id)
 const canvas=el('view')
@@ -62,7 +63,7 @@ scene.traverse(obj=>{
   if(obj.isMesh&&obj.material!==undefined&&(obj.material===solid||obj.material.uniforms?.board))
     obj.layers.set(1)
 })
-const boat=ferry(world),birds=swallows(world)
+const boat=ferry(world),birds=swallows(world),drive=traffic(world)
 floatingLeaves(world)
 const aim=new T.Vector3()
 function view(x,y,z,tx,ty,tz,fov){
@@ -133,6 +134,14 @@ resolution.onclick=()=>{
 reshape()
 function mark(k){
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)))
+}
+// A direct link to the road from the plaza, without changing the default
+// riverside camera or adding another button to the phone toolbar.
+if(new URLSearchParams(location.search).get('view')==='xihu'){
+  isHome=false
+  pose=view(-63,49,-72,-106,6.4,21,46)
+  dest={...pose}
+  mark(-1)
 }
 const details=el('details')
 const spots=[...details.querySelectorAll('button')]
@@ -350,7 +359,7 @@ let prev=0,frame=0
 function step(now){
   const dt=prev?min(.058,(now-prev)*.001):0;prev=now
   elapsed+=dt
-  boat(elapsed);birds(elapsed)
+  boat(elapsed);birds(elapsed);drive(elapsed)
   if(phase.distanceTo(skyTarget)>.001){
     phase.lerp(skyTarget,1-Math.exp(-dt*4.3));dirty=true
   }else phase.copy(skyTarget)

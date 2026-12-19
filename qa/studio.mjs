@@ -11,7 +11,7 @@ export async function studio(width=1280,height=720){
   const instrument=`
     function shot(t,j,mode,pan){
       renderer.info.reset()
-      boat(t);birds(t)
+      boat(t);birds(t);drive(t)
       let [conf,light]=cameraPath(t)
       phase.set(...light)
       if(j==='tour'){
@@ -34,6 +34,7 @@ export async function studio(width=1280,height=720){
       return [camera.position.toArray(),info.triangles,info.calls,uni.reproject.value]
     }
     window.shot=shot
+    window.stage=scene
     window.views=photoPoses
     window.getAudio=score
   `

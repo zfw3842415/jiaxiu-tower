@@ -6,6 +6,8 @@
 
 ## 离线游览
 
+**看车流**　在页面地址末尾加上 `?view=xihu` 可从甲秀广场上方看西湖路。车辆沿道路双向行驶，经过斑马线、弯道和桥头时会减速。切到月夜可看前灯和尾灯。浮玉桥保留为步行桥。场景中道路的宽度、南明桥两端的坡道和远端回车区经过简化，车流为模拟动画。
+
 用 Chrome 或 Edge 打开同目录的 [index.html](./index.html) 即可游览。文件已内嵌 Three.js、模型生成程序、着色器和乐谱。可以单独拷到另一台电脑上离线打开。浏览器要支持 WebGL 2，建议开启硬件加速。旧页面如果还在，先按 Ctrl+F5 刷新。
 
 **看航拍布局**　按 3 俯瞰河湾和两岸，按 9 从正上方看浮玉桥、甲秀楼及前后平台。按 6 从楼前看向上游的堰坝和南明桥，按 7 看下游河湾。
@@ -68,6 +70,7 @@ GitHub Pages 从 `main` 分支根目录发布。修改 `src` 后，请先运行 
 | src/device.js | 手机、平板和电脑的识别 |
 | src/menu.js、src/menu.png | 主菜单、机位、工具栏和操作提示的行楷字样，保留可供读屏软件使用的文字 |
 | src/layout.js、src/riverfront.js | 河道、道路、翠微园、南明桥、堰坝 |
+| src/roads.js、src/traffic.js | 道路线形、标线、双向车流、车辆模型与灯光 |
 | src/city.js、src/facades.js、src/rooftops.js | 远近楼群、玻璃和窗格、住宅加建 |
 | src/architecture.js、src/masonry.js、src/roofcraft.js、src/painting.js | 甲秀楼、浮玉桥、涵碧亭、牌坊和石砌 |
 | src/template.js、src/title.png、src/seal.png、src/loading.png | 首屏内嵌的标题、印章和加载提示，场景脚本运行前即可显示 |
@@ -88,6 +91,7 @@ GitHub Pages 从 `main` 分支根目录发布。修改 `src` 后，请先运行 
 npm test
 npm run test:density
 npm run test:reflection
+node qa/traffic.mjs
 npm run test:audio
 npm run preview:album
 npm run preview:stills

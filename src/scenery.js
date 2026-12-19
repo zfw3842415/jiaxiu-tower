@@ -4,6 +4,7 @@ import {PI,TAU,cos,sin,mix,abs,pow,max,min,rand,pick,tint,blend,clamp,rng} from 
 import {riverLeft,riverRight,bridgeZ,deck,lantern,pavilion} from './architecture.js'
 import * as T from 'three'
 import {riverfront} from './riverfront.js'
+import {clearOfStreet} from './roads.js'
 import {supports,axis} from './layout.js'
 const leaves=[]
 const willowSeed=rng(382907)
@@ -185,8 +186,12 @@ function tree(b,x,z,s,y=deck,willow=false,red=false){
       if(large)clump(b,X*.793,Y-.934,Z*.793,rand(.996,1.52),tint(color,rand(.568,.91)),1)
       if(willow){
         for(let k=0;k<13;k++){
-          const t=rand(-.85,.85)+a,w=rand(.65,1.64),l=rand(1.7,4.99)
+          const t=rand(-.85,.85)+a,w=rand(.65,1.64),length=rand(1.7,4.99)
           const sx=X+w*sin(t),sz=Z+w*cos(t),tilt=rand(.11,.49)
+          // Trim only the hanging tips above the road, leaving the river
+          // side of each willow free to trail towards the water.
+          const [tx,,tz]=b.xyz(sx,0,sz)
+          const l=clearOfStreet(tx,tz,1.45*s)?length:min(length,Y-2.74/s)
           const c=tint(0x75833a,rand(.695,1.36))
           // The main twig bows away from the crown, then hangs nearly
           // vertical. Lanceolate leaves alternate along its spiral.

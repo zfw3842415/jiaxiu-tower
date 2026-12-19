@@ -1,3 +1,4 @@
+import {streets,clearOfStreet} from './roads.js'
 import {ShapeUtils,Vector2} from 'three'
 import {sin,cos,abs,mix,tint,rng,clamp,PI,TAU,max,min} from './geometry.js'
 import {axis,deck,riverLeft,riverRight,north,south,bankX} from './layout.js'
@@ -119,38 +120,25 @@ function waterfront(b,side,{tree,bush}){
         standard(b,px,py,pz,angle,.689,false)
       }
       if(front||abs(Z-302)<18&&X<36)continue
-      const depth=lower+rand(2.19,4.51)
+      let depth=lower+rand(2.19,4.51)
+      const fits=d=>{
+        const [x,,z]=q(u,d)
+        return clearOfStreet(x,z,2.75)
+      }
+      while(depth>lower+1.25&&!fits(depth))depth-=.56
+      if(!fits(depth))continue
       const [px,,pz]=q(u,depth,rim)
       const willow=(j+Math.floor(distance))%6===0&&distance<136
       tree(b,px,pz,rand(dense?1.621:1.227,dense?2.547:2.071),rim,willow)
       if(dense&&distance<166&&j%2===0){
         const [x1,,z1]=q(u+.127/n,lower+rand(4.81,6.917))
-        tree(b,x1,z1,rand(1.816,2.676),rim)
+        if(clearOfStreet(x1,z1,1.79))tree(b,x1,z1,rand(1.816,2.676),rim)
       }
       if(distance<172){
         bush(b,px,rim+.694,pz,rand(1.082,1.705),0x456e2b,4)
         if(j%3===0){
           const [cx,cy,cz]=q(u,lower+.71,rim)
           lamp(b,cx,cy,cz,4.258)
-        }
-      }
-    }
-  }
-}
-function highway(b,points,height=deck,width=11.48){
-  for(const {point:P,length,angle} of profile(points)){
-    const w=width/2,y=height+.086
-    strip(b,P,-w,y,w,y,0x545762)
-    for(const d of [-1,1]){
-      strip(b,P,d*.121,y+.013,d*.196,y+.013,0xe6c17b)
-      strip(b,P,d*(w-.313),y+.013,d*(w-.217),y+.013,cream)
-      strip(b,P,d*(w+.047),y+.023,d*(w+1.46),y+.023,0xb1a79a,10)
-      const n=Math.round(length/7.89)
-      for(let i=0;i<n;i++){
-        const x=d*w*.5
-        strip(b,P,x,y+.014,x+.098,y+.014,0xd4ccbb,0,i/n,(i+.511)/n)
-        if(i%2===0&&rand()>.275){
-          b.at(...P((i+.414)/n,d*(w*.248+3.009*(i%4===0)),y),angle,1,()=>car(b,0,0,0,d===1))
         }
       }
     }
@@ -235,23 +223,8 @@ function streetBlock(b,w,floors,style,north=true){
     b.box(s*(w*.5-.19),h*.5,z+.237,.096,h,.09,0xbdbab1)
   }
 }
-function car(b,x,y,z,reverse){
-  const c=[0xd3cdc8,0xdfe2db,0x374453,0x477073,0x655d5b,0xa03a32][Math.floor(rand(0,6))]
-  b.at(x,y,z,reverse?PI:0,1,()=>{
-    b.box(0,.59,0,3.971,.659,1.657,c)
-    b.box(0,1.054,0,2.476,.592,1.521,0x3a424c)
-    b.box(-.091,1.398,0,2.261,.118,1.54,c)
-    b.box(0,1.037,0,.108,.657,1.55,c)
-    for(const s of [-1,1]){
-      b.box(1.996,.612,s*.552,.099,.191,.42,0xffedbc,1)
-      b.box(-1.996,.681,s*.471,.082,.152,.573,0xe24330,1)
-      b.rod([1.21,.329,s*.692],[1.21,.329,s*.862],.33,.329,0x26242b,10,0,true)
-      b.rod([-1.21,.329,s*.692],[-1.21,.329,s*.862],.33,.329,0x26242b,10,0,true)
-    }
-  })
-}
 function northBank(b,{tree,bush,house}){
-  highway(b,[[-136,284],[-148,257],[-170,163],[-171,132],[-159,103],[-130,56],[-98,2],[-78,-27],[-65,-46],[-46,-62],[-4,-84],[21,-96],[48,-102],[97,-106],[173,-101],[199,-91],[262,-69],[345,-35]])
+  streets(b)
   // Xihu Road opens into the paved forecourt at the north end of Fuyu Bridge.
   const square=[[-97,10],[-84,-12],[-66,-9],[-63,-5],[-63,7],[-66,12],[-91,12]]
   cover(b,square,deck+.043,0xbdbab3,10)
@@ -264,7 +237,7 @@ function northBank(b,{tree,bush,house}){
     b.box(-76.273,deck+.061,z+.29,22.42,.021,.065,0x887768)
   }
   for(const i of [-1,1]){
-    for(const x of [-84.03,-76.278,-69.012]){
+    for(const x of [-81.13,-75.278,-69.012]){
       const z=i*8.51+.371
       b.box(x,deck+.266,z,5.58,.416,1.91,concrete,10)
       tree(b,x,z,1.13,deck+.382)
@@ -274,7 +247,7 @@ function northBank(b,{tree,bush,house}){
     standard(b,-68.13,deck,i*4.92,0,1.08)
   }
   // A street with shops on the far side of the plaza and gardens upstream.
-  for(const [x,z,w,n,c] of [[-89,-44,19,6,2],[-103,-23,28,7,3],[-116,-1,21,6,0],[-129,20,24,7,2],[-144,44,25,6,4],[-157,67,24,7,0]]){
+  for(const [x,z,w,n,c] of [[-89,-44,19,6,2],[-103,-23,28,7,3],[-116,-1,21,6,0],[-129,20,24,7,2],[-147,44,23,6,4],[-161,67,23,7,0]]){
     b.at(x,deck,z,1.02,1,()=>streetBlock(b,w,n,c))
   }
   for(const [x,z,a] of [[-75,31,PI/2],[-73,46,PI/2],[-69,63,PI/2],[-72,77,PI/2],[-70,125,PI/2],[-68,147,PI/2]]){
@@ -292,12 +265,8 @@ function northBank(b,{tree,bush,house}){
   b.at(-75,deck,91,PI/2,1,()=>house(b,13.31,4.29,7.273,true))
   b.at(-86,deck,53,1.2,1,()=>house(b,16.18,4.21,8.971))
   for(let k=0;k<36;k++){
-    const x=rand(-98,-78),z=rand(75,247)
+    const x=rand(-94,-78),z=rand(75,247)
     tree(b,x,z,rand(1.18,2.028),deck)
-  }
-  for(let j=0;j<11;j++){
-    const [x,y,z]=[-88+j*.747,deck+.177,1.81+(j-5)*.503]
-    b.at(x-7,y,z+5,1.032,1,()=>b.box(0,0,0,.41,.015,11.837,cream))
   }
 }
 
@@ -360,19 +329,14 @@ function southBank(b,{tree,bush,house}){
     bush(b,x,high+.737,z,1.76,0x4f653b,4)
   }
   for(let j=0;j<17;j++){
-    const x=rand(49,95),z=rand(41,106)
+    const x=rand(64,95),z=rand(41,106)
     tree(b,x,z,rand(1.27,2.267),high,j%5===1)
-  }
-  for(const z of [26.5,41.788,86,120,142,183,212]){
-    const x=bankX(1,z)+16.272
-    if(z>70)b.at(x,high,z,-PI/2,1,()=>house(b,rand(12,17.92),6.884,9.33,true))
   }
   for(const [x,z] of [[33,38],[32,4.36],[56,-22.37],[101,-15.31]])pavilion(b,x,z,high,.91)
   for(let i=0;i<8;i++){
     const z=-8.591+i*.323
     b.box(32.181,high+.148,z,.614,.296,.32,0xdcd5c3)
   }
-  highway(b,[[58,310],[56,246],[44,119],[41,77],[39,62],[34,49]],high,6.21)
 }
 
 function nanmingBridge(b){
@@ -390,7 +354,6 @@ function nanmingBridge(b){
       b.box(x,8.622,z+d*depth,span,.162,.419,0xe68f67,1)
       for(let j=0;j<6;j++)b.box(x+span*(j-3)/6,8.099,z+d*depth,.229,1.198,.463,concrete,10)
       lamp(b,x,7.763,z+d*(depth-.7),6.559)
-      car(b,x,7.858,z+d*(depth-3.572),d>0)
     }
   }
   b.box(x1,3.539,z,span*.132,8.02,depth*2+.972,0xb29f8a,12)
@@ -411,7 +374,7 @@ export function riverfront(b,specimens){
   northBank(b,specimens);southBank(b,specimens)
   nanmingBridge(b)
   // Shaded borders around the open paved entrance on the north bank.
-  for(const [x,z,width,length] of [[-82,21.1,12.3,14.41],[-78,38,10.43,15.216],[-89,70.83,17.68,14.14],[-87,105.26,14.27,16.06],[-97.764,47.671,6.17,17.35],[-72.453,-15.773,9.721,7.478]]){
+  for(const [x,z,width,length] of [[-79,21.1,12.3,14.41],[-76,38,10.43,15.216],[-89,70.83,17.68,14.14],[-82,105.26,14.27,16.06],[-116,59.671,6.17,13.35],[-67.453,-16.773,7.721,7.478]]){
     b.box(x,deck+.204,z,width,.39,length,0xb8afa1,10)
     b.box(x,deck+.422,z,width-.494,.112,length-.516,0x677a35,3)
     for(let i=0;i<8;i++){
