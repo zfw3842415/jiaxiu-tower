@@ -45,7 +45,7 @@ def tile(name, i):
     return Image.fromarray(np.uint8(np.clip(packed,0,1)*255+.5))
 
 recipe['channels'] = ['normal X','normal Y','pigment','roughness']
-recipe['sha256'] = {}
+recipe['sha256'] = {'clouds.webp':hashlib.sha256((out/'clouds.webp').read_bytes()).hexdigest()}
 maps = [tile(r[0], i) for i,r in enumerate(recipe['recipes'])]
 for name, size, quality in [('jiaxiu',512,92),('preview',96,81)]:
     atlas = Image.new('RGBA', (size*2, size*2))
